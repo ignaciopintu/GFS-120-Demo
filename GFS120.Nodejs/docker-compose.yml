@@ -1,0 +1,14 @@
+services:
+  gfs120:
+    build: .
+    container_name: gfs120-interface
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    user: root
+    privileged: true
+    devices:
+      - "/dev/ttyUSB0:/dev/ttyUSB0"
+    environment:
+      - PORT=8080
+      - SERIAL_PORT=/dev/ttyUSB0
