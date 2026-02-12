@@ -159,14 +159,28 @@ function logReq(name) {
     console.log(`[${ts}] API: ${name}`);
 }
 
+// FLOW CONTROL
+let isBusy = false;
+
 // POLLING
 setInterval(() => {
-    if (!isSimulation) {
+    if (!isSimulation && !isBusy) {
         serial.sendCommand([0x30, 0x31, 0x36]); // 016 Status Request
     }
 }, 500);
 
+function safeSendCommand(cmdBytes) {
+    if (isBusy) return false;
+    isBusy = true;
+    const sent = serial.sendCommand(cmdBytes);
+
+    // Release lock after 1s (enough for machine to ACK/NAK)
+    setTimeout(() => { isBusy = false; }, 1000);
+    return sent;
+}
+
 app.listen(port, () => {
+
     console.log(`[SERVER] Running on port ${port}`);
     console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
 });
