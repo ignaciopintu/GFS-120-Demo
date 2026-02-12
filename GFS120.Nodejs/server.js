@@ -162,21 +162,12 @@ function logReq(name) {
 // HELPERS END
 
 // POLLING
+// POLLING
 setInterval(() => {
-    if (!isSimulation && !isBusy) {
+    if (!isSimulation) {
         serial.sendCommand([0x30, 0x31, 0x36]); // 016 Status Request
     }
 }, 500);
-
-function safeSendCommand(cmdBytes) {
-    if (isBusy) return false;
-    isBusy = true;
-    const sent = serial.sendCommand(cmdBytes);
-
-    // Release lock after 1s (enough for machine to ACK/NAK)
-    setTimeout(() => { isBusy = false; }, 1000);
-    return sent;
-}
 
 app.listen(port, () => {
 
