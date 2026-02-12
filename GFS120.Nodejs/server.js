@@ -159,6 +159,13 @@ function logReq(name) {
     console.log(`[${ts}] API: ${name}`);
 }
 
+// POLLING
+setInterval(() => {
+    if (!isSimulation) {
+        serial.sendCommand([0x30, 0x31, 0x36]); // 016 Status Request
+    }
+}, 500);
+
 app.listen(port, () => {
     console.log(`[SERVER] Running on port ${port}`);
     console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
