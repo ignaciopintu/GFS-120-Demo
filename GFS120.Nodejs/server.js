@@ -32,6 +32,8 @@ if (!isSimulation) {
         const parsed = parser.parseDenom16(packet);
         if (parsed) {
             updateState(parsed, packet);
+        } else {
+            console.log(`[SERVER] Packet received but INVALID (See Parser Warns)`);
         }
     });
 } else {

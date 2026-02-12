@@ -1,15 +1,16 @@
 
 function parseDenom16(packet) {
-    // Validate STX, ETX, LRC
-    if (packet[0] !== 0x02) return null;
-    // Expected ETX at length-2 ?
-    // If Total 72 bytes: STX(0)..Data..ETX(70)..LRC(71)
-    // Verify ETX
+    // Validate STX
+    if (packet[0] !== 0x02) {
+        console.warn(`[PARSER] Invalid STX: ${packet[0].toString(16)}`);
+        return null;
+    }
+
     const len = packet.length;
+    // Verify ETX (Index 70)
     if (packet[len - 2] !== 0x03) {
-        console.warn(`[PARSER] Invalid ETX at ${len - 2}: ${packet[len - 2].toString(16)}`);
-        // Proceed cautiously or return null?
-        // User requirements say "Invalid frames must be logged and discarded safely"
+        console.warn(`[PARSER] Invalid ETX at ${len - 2}: ${packet[len - 2].toString(16)} (Expected 03)`);
+        console.warn(`[PARSER] Raw Dump: ${packet.toString('hex')}`);
         return null;
     }
 
@@ -19,8 +20,8 @@ function parseDenom16(packet) {
         calcLrc ^= packet[i];
     }
     if (calcLrc !== packet[len - 1]) {
-        console.warn(`[PARSER] Bad Checksum. Calc: ${calcLrc}, Recv: ${packet[len - 1]}`);
-        return null; // Discard
+        console.warn(`[PARSER] Bad Checksum. Calc: ${calcLrc.toString(16)}, Recv: ${packet[len - 1].toString(16)}`);
+        return null;
     }
 
     // Parse Data
