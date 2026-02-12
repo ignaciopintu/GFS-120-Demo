@@ -8,56 +8,48 @@ const config = {
     port: 22,
     username: 'nacho',
     password: '123',
-    readyTimeout: 20000,
-    tryKeyboard: true, // Try keyboard-interactive if password fails
-    debug: (msg) => console.log('[SSH DEBUG]', msg)
+    readyTimeout: 120000, // 2 minutes
+    tryKeyboard: true,
+    debug: (msg) => { } // Disable noisy debug
 };
 
-const remotePath = '/home/nacho/Desktop/JudasInterface';
+const remotePath = '/home/nacho/JudasInterface';
 
 async function main() {
-    console.log('[INIT] Starting EXPLICIT deployment with tryKeyboard...');
+    console.log('[INIT] Starting ROBUST deployment...');
 
-    // STEP 1: PRE-FLIGHT
+    // STEP 1: PRE-FLIGHT (Try but don't fail hard)
     try {
         await runRemotePreFlight();
     } catch (err) {
-        console.error('[PRE-FLIGHT] Warning/Error:', err.message);
-        // Continue?
+        console.error('[PRE-FLIGHT] Skipped/Failed:', err.message);
     }
 
-    // STEP 2: UPLOAD (Explicit Files)
+    // STEP 2: UPLOAD
     const sftp = new SftpClient();
     try {
-        console.log(`[CONNECT] Connecting SFTP to ${config.host}...`);
+        console.log(`[SFTP] Connecting...`);
         await sftp.connect(config);
-
         console.log('[SFTP] Connected.');
 
-        // Ensure remote exists
+        // Ensure remote root exists
         await sftp.mkdir(remotePath, true);
 
-        // Files to upload
-        const files = ['server.js', 'package.json', 'Dockerfile', 'docker-compose.yml', '.env'];
-
+        // Upload Root Files
+        const files = ['server.js', 'serialManager.js', 'package.json', 'Dockerfile', 'docker-compose.yml', '.env'];
         for (const file of files) {
             const localFile = path.join(__dirname, file);
             if (fs.existsSync(localFile)) {
-                console.log(`[UPLOAD] Sending ${file}...`);
+                console.log(`[UPLOAD] ${file}`);
                 await sftp.fastPut(localFile, remotePath + '/' + file);
             }
         }
 
-        // Upload public directory
-        const publicLocal = path.join(__dirname, 'public');
-        if (fs.existsSync(publicLocal)) {
-            console.log(`[UPLOAD] Sending public directory...`);
-            const existsTarget = await sftp.exists(remotePath + '/public');
-            if (!existsTarget) await sftp.mkdir(remotePath + '/public');
-            await sftp.uploadDir(publicLocal, remotePath + '/public');
-        }
+        // Upload Dirs Recursive
+        await walkAndUpload(sftp, path.join(__dirname, 'public'), remotePath + '/public');
+        await walkAndUpload(sftp, path.join(__dirname, 'parser'), remotePath + '/parser');
 
-        console.log(`[DONE] File transfer complete.`);
+        console.log(`[DONE] Transfer complete.`);
         await sftp.end();
 
     } catch (err) {
@@ -66,65 +58,69 @@ async function main() {
         return;
     }
 
-    // STEP 3: START SERVER & VERIFY
+    // STEP 3: START
     await runRemoteStart();
+}
+
+async function walkAndUpload(sftp, localDir, remoteDir) {
+    if (!fs.existsSync(localDir)) return;
+
+    // Ensure remote dir
+    const exists = await sftp.exists(remoteDir);
+    if (!exists) await sftp.mkdir(remoteDir, true);
+
+    const items = fs.readdirSync(localDir);
+    for (const item of items) {
+        const localPath = path.join(localDir, item);
+        const remotePath = remoteDir + '/' + item.replace(/\\/g, '/');
+
+        if (fs.statSync(localPath).isDirectory()) {
+            await walkAndUpload(sftp, localPath, remotePath);
+        } else {
+            // console.log(`[UPLOAD] ${item}`); // Quiet
+            await sftp.fastPut(localPath, remotePath);
+        }
+    }
 }
 
 function runRemotePreFlight() {
     return new Promise((resolve, reject) => {
         const conn = new Client();
-        console.log('[SSH] Connecting for Pre-Flight checks...');
-
         conn.on('ready', () => {
-            console.log('[SSH] Pre-Flight Ready.');
-            conn.exec(`
-                echo "[REMOTE] Stopping existing processes..."
-                pkill -f "node server.js" || echo "No process running."
-                mkdir -p ${remotePath}
-            `, (err, stream) => {
-                if (err) { conn.end(); reject(err); }
-                else stream.on('close', () => { conn.end(); resolve(); });
+            conn.exec(`mkdir -p ${remotePath} && pkill -f "node server.js" || true`, (err, stream) => {
+                if (err) { conn.end(); resolve(); return; }
+                stream.on('close', () => { conn.end(); resolve(); });
             });
         }).on('error', (err) => {
-            reject(err);
-        }).connect(config);
+            conn.end(); reject(err);
+        }).connect({ ...config, readyTimeout: 30000 }); // Short timeout for pre-flight
     });
 }
 
 function runRemoteStart() {
     return new Promise((resolve, reject) => {
         const conn = new Client();
-        console.log('[SSH] Connecting to Start Server...');
-
+        console.log('[SSH] Starting Server...');
         conn.on('ready', () => {
-            console.log('[SSH] Ready to Start.');
-            const cmd = `
-                cd ${remotePath} && 
-                if command -v docker >/dev/null 2>&1; then
-                    echo "Using Docker Compose..."
-                    docker compose down || true
-                    docker compose up -d --build
-                else
-                    echo "Using Node.js..."
-                    if [ ! -d "node_modules" ]; then npm install --production; fi
-                    nohup node server.js > server.log 2>&1 &
-                fi
-            `;
-
+            const cmd = `cd ${remotePath} && npm install --production && nohup node server.js > server.log 2>&1 &`;
             conn.exec(cmd, (err, stream) => {
                 if (err) { conn.end(); reject(err); return; }
-                stream.on('close', (code) => {
-                    console.log(`[SSH] Start Finished (Code ${code})`);
+                stream.on('close', () => {
+                    console.log('[SSH] Start command sent.');
                     // VERIFY
                     const checkCmd = 'sleep 5 && curl -s http://localhost:8080/api/status || echo "[VERIFY] Check Failed"';
                     conn.exec(checkCmd, (err2, stream2) => {
                         if (err2) { conn.end(); resolve(); return; }
                         stream2.on('data', d => process.stdout.write('[VERIFY] ' + d))
-                            .on('close', () => { conn.end(); resolve(); });
+                            .on('close', () => {
+                                conn.end();
+                                resolve();
+                            });
                     });
-                }).on('data', d => process.stdout.write('[REMOTE] ' + d));
+                });
             });
-        }).on('error', err => reject(err)).connect(config);
+        }).on('error', err => { console.error('SSH Error:', err.message); resolve(); }) // Don't crash
+            .connect(config);
     });
 }
 
