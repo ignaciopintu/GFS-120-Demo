@@ -159,8 +159,7 @@ function logReq(name) {
     console.log(`[${ts}] API: ${name}`);
 }
 
-// FLOW CONTROL
-let isBusy = false;
+// HELPERS END
 
 // POLLING
 setInterval(() => {
