@@ -40,6 +40,9 @@ if (!isSimulation) {
 
 // --- LOGIC ---
 function updateState(result, rawPacket) {
+    // Log success so user sees it working in terminal
+    process.stdout.write('+'); // Heartbeat for valid frame
+
     // rawPacket for debug
     State.lastPacket = Array.from(rawPacket);
     State.conteoArray = State.lastPacket.slice(7, 31); // Legacy view
@@ -167,10 +170,22 @@ setInterval(() => {
     if (!isSimulation) {
         serial.sendCommand([0x30, 0x31, 0x36]); // 016 Status Request
     }
-}, 500);
+}, 800); // 800ms (Slower for 2400 baud stability)
 
-app.listen(port, () => {
+// ... endpoint code ...
 
-    console.log(`[SERVER] Running on port ${port}`);
-    console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
-});
+// Logic helper logs
+function updateState(result, rawPacket) {
+    // rawPacket for debug
+    State.lastPacket = Array.from(rawPacket);
+    State.conteoArray = State.lastPacket.slice(7, 31); // Legacy view
+
+    // LOG SUCCESS for user visibility
+    console.log(`[PARSER] Frame Valid! State: ${result.state.toString(16)}`);
+
+
+    app.listen(port, () => {
+
+        console.log(`[SERVER] Running on port ${port}`);
+        console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
+    });
