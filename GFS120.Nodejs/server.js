@@ -1,3 +1,10 @@
+process.on('uncaughtException', (err, origin) => {
+    console.error(`\n\n[FATAL] Uncaught Exception: ${err.message}`);
+    console.error(`Exception origin: ${origin}`);
+    console.error(err.stack);
+    process.exit(1);
+});
+
 const express = require('express');
 const { SerialPort } = require('serialport');
 const { ReadlineParser } = require('@serialport/parser-readline');
@@ -467,7 +474,7 @@ app.get('/api/debug-conteo', (req, res) => {
 setInterval(() => {
     // Ask status "016" -> 0x30, 0x31, 0x36
     if (serial) {
-        sendCommand([0x30, 0x31, 0x36]);
+        // sendCommand([0x30, 0x31, 0x36]);
     }
 }, 300); // 300ms polling
 
