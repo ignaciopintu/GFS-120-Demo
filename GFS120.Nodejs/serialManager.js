@@ -47,7 +47,7 @@ function connect() {
 }
 
 function handleData(data) {
-    // console.log(`[RX RAW] ${data.toString('hex')}`); // Verbose debug
+    console.log(`[RX RAW] ${data.toString('hex')}`); // Verbose debug enabled
     buffer = Buffer.concat([buffer, data]);
 
     // Process buffer for complete frames (72 bytes)
