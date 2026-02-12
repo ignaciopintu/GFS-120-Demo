@@ -182,10 +182,9 @@ function updateState(result, rawPacket) {
 
     // LOG SUCCESS for user visibility
     console.log(`[PARSER] Frame Valid! State: ${result.state.toString(16)}`);
+}
 
-
-    app.listen(port, () => {
-
-        console.log(`[SERVER] Running on port ${port}`);
-        console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
-    });
+app.listen(port, () => {
+    console.log(`[SERVER] Running on port ${port}`);
+    console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
+});
