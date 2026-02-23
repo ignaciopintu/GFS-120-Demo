@@ -3,262 +3,427 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Judas Interface - Remote</title>
     <style>
+        :root {
+            --primary-color: #285bd1;
+            --secondary-color: #4329ac;
+            --danger-color: #d03030;
+            --success-color: #28a745;
+            --bg-body: #f4f7f6;
+            --bg-card: #285bd1;
+            --text-main: #333;
+            --text-light: #fff;
+            --touch-target: 48px;
+            --sidebar-width: 240px;
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
 
         body {
-            background-color: #fff;
-            color: #333;
-            font-family: 'Segoe UI', sans-serif;
-            text-align: center;
-            padding: 20px;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            line-height: 1.5;
+            font-size: 16px;
+            /* Base for 40cm legibility */
         }
 
+        /* Layout Container */
+        .wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        /* Sidebar Component */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--secondary-color);
+            color: var(--text-light);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 10px 0;
+            flex-grow: 1;
+        }
+
+        .sidebar-item {
+            padding: 15px 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            font-weight: 500;
+            min-height: var(--touch-target);
+            transition: background 0.2s;
+        }
+
+        .sidebar-item:hover,
+        .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex-grow: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+
+        .top-bar {
+            display: none;
+            /* Only mobile */
+            padding: 10px;
+            background: var(--primary-color);
+            color: white;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Components */
         .card {
-            background: #285bd1ff;
-            border-radius: 15px;
-            padding: 30px;
-            margin: 10px auto;
-            max-width: 600px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-            color: #fff;
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 24px;
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            color: var(--text-light);
         }
 
         h1 {
-            color: #fff;
-            margin-bottom: 20px;
-            font-size: 2em;
+            font-size: 2rem;
+            margin-bottom: 1rem;
         }
 
         h2 {
-            color: #fff;
-            margin-bottom: 15px;
-            font-size: 1.5em;
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
         }
 
-        /* Login & Menu Styles */
         input {
             width: 100%;
-            padding: 12px;
+            padding: 14px;
             margin: 10px 0;
-            border: none;
+            border: 1px solid #ddd;
             border-radius: 8px;
-            font-size: 1em;
+            font-size: 1.1rem;
         }
 
-        .page {
-            display: none;
-        }
-
-        .page.active {
-            display: block;
-        }
-
-        /* Button Styles */
         button {
             border: none;
-            padding: 15px;
+            padding: 0 20px;
             color: white;
             border-radius: 8px;
-            font-size: 1.2em;
+            font-size: 1.2rem;
             cursor: pointer;
             width: 100%;
+            min-height: var(--touch-target);
             margin-top: 10px;
             font-weight: bold;
-            transition: transform 0.1s;
+            transition: opacity 0.2s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         button:active {
             transform: scale(0.98);
         }
 
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         .btn-primary {
-            background: linear-gradient(135deg, #4329acff 0%, #4329acff 100%);
+            background: var(--secondary-color);
         }
 
         .btn-danger {
-            background: linear-gradient(135deg, #d03030ff 0%, #d03030ff 100%);
+            background: var(--danger-color);
         }
 
         .btn-success {
-            background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+            background: var(--success-color);
         }
 
         .btn-secondary {
-            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            background: #6c757d;
         }
 
-        /* Counting Interface Styles */
+        /* Displays */
         .total-display {
-            font-size: 3em;
-            color: #fff;
-            font-weight: bold;
+            font-size: 4rem;
+            font-weight: 800;
             margin: 10px 0;
+            letter-spacing: -1px;
         }
 
         .piezas-display {
-            font-size: 1.2em;
-            color: #fff;
-            margin-bottom: 20px;
+            font-size: 1.4rem;
+            opacity: 0.9;
         }
 
         .status-bar {
-            background: #1d4399;
-            padding: 10px;
-            border-radius: 5px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 6px;
             margin-bottom: 20px;
-            font-weight: bold;
+            font-weight: 600;
+            text-transform: uppercase;
         }
 
-        .grid {
+        .data-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            text-align: left;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
             margin: 20px 0;
         }
 
-        .row {
+        .data-row {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 8px;
             display: flex;
             justify-content: space-between;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
-            padding: 5px 0;
-            color: #fff;
+            align-items: center;
         }
 
-        .den {
-            font-weight: bold;
-            color: #fff;
+        /* Navigation Visibility Control */
+        .page {
+            display: none;
+            width: 100%;
         }
 
-        /* Summary Styles */
-        .summary-item {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
-            text-align: left;
+        .page.active {
+            display: block;
         }
 
-        .summary-item strong {
-            font-size: 1.2em;
+        /* ──────── Mobile / 7" Adjustments (800x480 to 1024x600) ──────── */
+        @media (max-width: 1024px) {
+            :root {
+                --sidebar-width: 0px;
+            }
+
+            .sidebar {
+                position: fixed;
+                height: 100%;
+                left: -240px;
+                width: 240px;
+            }
+
+            .sidebar.open {
+                transform: translateX(240px);
+                left: -240px;
+            }
+
+            .top-bar {
+                display: flex;
+            }
+
+            .main-content {
+                padding: 10px;
+            }
+
+            body {
+                font-size: 14px;
+            }
+
+            h1 {
+                font-size: 1.6rem;
+            }
+
+            h2 {
+                font-size: 1.3rem;
+            }
+
+            .total-display {
+                font-size: 3rem;
+            }
+
+            .card {
+                padding: 16px;
+                border-radius: 8px;
+            }
+        }
+
+        /* Support for very short screens (Landscape 7") */
+        @media (max-height: 500px) {
+            .total-display {
+                font-size: 2.5rem;
+                margin: 5px 0;
+            }
+
+            h1,
+            h2 {
+                margin-bottom: 0.5rem;
+            }
+
+            .sidebar-header {
+                padding: 10px;
+            }
+
+            .sidebar-item {
+                padding: 10px 20px;
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <!-- LOGIN PAGE -->
-    <div id="loginPage" class="page active">
-        <div class="card">
-            <h1>Judas Remote - Login</h1>
-            <input type="text" id="userId" placeholder="ID Usuario" />
-            <input type="password" id="userPass" placeholder="Contrasena" />
-            <button class="btn-primary" onclick="login()">INGRESAR</button>
-            <p id="loginError" style="color: #ffcccc; margin-top: 10px;"></p>
-        </div>
-    </div>
+    <div class="wrapper">
+        <!-- Sidebar Navigation (Expert standard) -->
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>JUDAS REMOTE</h3>
+                <small id="userNameDisplay">Usuario</small>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="sidebar-item" onclick="navTo('menuPage')">Inicio</li>
+                <li class="sidebar-item" onclick="navTo('ingresoPage')">Ingreso (Conteo)</li>
+                <li class="sidebar-item" onclick="navTo('egresoPage')">Egreso (Resumen)</li>
+            </ul>
+            <div style="padding: 20px;">
+                <button class="btn-secondary" onclick="logout()"
+                    style="font-size: 0.9rem; min-height: 40px;">SALIR</button>
+            </div>
+        </nav>
 
-    <!-- MENU PAGE -->
-    <div id="menuPage" class="page">
-        <div class="card">
-            <h1>Menu Principal</h1>
-            <p style="margin-bottom: 20px;">Bienvenido, <span id="userName">Usuario</span></p>
-            <button class="btn-success" onclick="showPage('ingresoPage')">INGRESO</button>
-            <button class="btn-primary" onclick="showPage('egresoPage')">EGRESO / FIN DE DIA</button>
-            <button class="btn-secondary" onclick="logout()">SALIR</button>
-        </div>
-    </div>
+        <div class="main-content">
+            <!-- Mobile Top Bar -->
+            <header class="top-bar">
+                <div onclick="toggleSidebar()" style="cursor: pointer; padding: 10px; font-size: 1.5rem;">☰</div>
+                <div style="font-weight: bold;">JUDAS REMOTE</div>
+                <div style="width: 44px;"></div> <!-- Spacer -->
+            </header>
 
-    <!-- INGRESO PAGE (Counting Interface) -->
-    <div id="ingresoPage" class="page">
-        <div class="card">
-            <h2>Conteo de Billetes</h2>
-
-            <div class="status-bar" id="status">Desconectado</div>
-            <div class="total-display">$ <span id="total">0</span></div>
-            <div class="piezas-display"><span id="piezas">0</span> piezas</div>
-
-            <div class="grid" id="grid">
-                <!-- Filas generadas por JS -->
+            <!-- LOGIN PAGE (No sidebar) -->
+            <div id="loginPage" class="page active">
+                <div class="card" style="margin-top: 40px;">
+                    <h1>Acceso al Sistema</h1>
+                    <input type="text" id="userId" placeholder="Usuario ID" />
+                    <input type="password" id="userPass" placeholder="Contraseña" />
+                    <button class="btn-primary" onclick="login()">INGRESAR</button>
+                    <p id="loginError" style="color: #ffcccc; margin-top: 10px;"></p>
+                </div>
             </div>
 
-            <button class="btn-success" onclick="startMachine()">INICIAR MAQUINA</button>
-            <button class="btn-danger" onclick="resetMachine()">RESET / BORRAR TODO</button>
-            <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">VOLVER AL MENU</button>
-        </div>
-    </div>
-
-    <!-- EGRESO PAGE (End of Day) -->
-    <div id="egresoPage" class="page">
-        <div class="card">
-            <h2>Fin de Dia</h2>
-            <button class="btn-secondary" onclick="showPage('menuPage')" style="font-size: 0.9em; padding: 8px;">Volver
-                al Menu</button>
-
-            <div class="summary-item">
-                <strong>Total Contado:</strong><br>
-                $ <span id="summaryTotal">0</span>
+            <!-- MENU PAGE -->
+            <div id="menuPage" class="page">
+                <div class="card">
+                    <h1>Módulo de Control</h1>
+                    <p style="margin-bottom: 2rem; opacity: 0.9;">Seleccione la operación a realizar:</p>
+                    <div style="display: grid; gap: 15px;">
+                        <button class="btn-success" onclick="navTo('ingresoPage')">NUEVA RECAUDACIÓN</button>
+                        <button class="btn-primary" onclick="navTo('egresoPage')">CIERRE DE DÍA</button>
+                    </div>
+                </div>
             </div>
 
-            <div class="summary-item">
-                <strong>Total Piezas:</strong><br>
-                <span id="summaryPiezas">0</span> billetes
+            <!-- INGRESO PAGE (Counting) -->
+            <div id="ingresoPage" class="page">
+                <div class="card">
+                    <div class="status-bar" id="status">Buscando máquina...</div>
+                    <div class="total-display">$ <span id="total">0</span></div>
+                    <div class="piezas-display"><span id="piezas">0</span> billetes procesados</div>
+
+                    <div class="data-grid" id="grid">
+                        <!-- Polled data rows -->
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button class="btn-success" onclick="startMachine()">PARTIDA</button>
+                        <button class="btn-danger" onclick="resetMachine()">BORRAR</button>
+                    </div>
+                </div>
             </div>
 
-            <div class="summary-item">
-                <strong>Desglose:</strong>
-                <div id="summaryGrid" style="margin-top: 10px;"></div>
-            </div>
+            <!-- EGRESO PAGE (Summary) -->
+            <div id="egresoPage" class="page">
+                <div class="card">
+                    <h2>Resumen Operativo</h2>
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                        <div style="flex: 1; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                            <strong>TOTAL</strong><br><span style="font-size: 1.8rem;">$ <span
+                                    id="summaryTotal">0</span></span>
+                        </div>
+                        <div style="flex: 1; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px;">
+                            <strong>BILLETES</strong><br><span style="font-size: 1.8rem;" id="summaryPiezas">0</span>
+                        </div>
+                    </div>
 
-            <button class="btn-primary" onclick="exportSummary()">EXPORTAR RESUMEN</button>
+                    <div id="summaryGrid" style="margin-bottom: 20px;"></div>
+                    <button class="btn-primary" onclick="exportSummary()">DESCARGAR REPORTE (.TXT)</button>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
         let pollingInterval = null;
 
-        // Page Navigation
-        function showPage(pageId) {
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function navTo(pageId) {
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.getElementById(pageId).classList.add('active');
 
-            if (pageId === 'ingresoPage') {
-                startPolling();
-            } else if (pageId === 'egresoPage') {
-                loadSummary();
+            // Auto-hide sidebar on mobile
+            if (window.innerWidth <= 1024) {
+                document.getElementById('sidebar').classList.remove('open');
             }
+
+            // Polling logic
+            if (pageId === 'ingresoPage') startPolling();
+            else stopPolling();
+
+            if (pageId === 'egresoPage') loadSummary();
         }
 
-        // Login
         function login() {
             const userId = document.getElementById('userId').value;
             const userPass = document.getElementById('userPass').value;
-
-            // Demo credentials
             if (userId === 'admin' && userPass === '1234') {
-                document.getElementById('userName').innerText = userId;
-                showPage('menuPage');
-                document.getElementById('loginError').innerText = '';
+                document.getElementById('userNameDisplay').innerText = userId;
+                document.getElementById('sidebar').style.display = 'flex';
+                navTo('menuPage');
             } else {
-                document.getElementById('loginError').innerText = 'Credenciales incorrectas';
+                document.getElementById('loginError').innerText = 'Falla de autenticación';
             }
         }
 
         function logout() {
             stopPolling();
-            document.getElementById('userId').value = '';
-            document.getElementById('userPass').value = '';
-            showPage('loginPage');
+            document.getElementById('sidebar').style.display = 'none';
+            navTo('loginPage');
         }
 
-        // Polling for Ingreso (Counting)
+        // Logic for machine communication
         function startPolling() {
             if (pollingInterval) return;
             pollingInterval = setInterval(updateStatus, 500);
@@ -266,78 +431,51 @@
         }
 
         function stopPolling() {
-            if (pollingInterval) {
-                clearInterval(pollingInterval);
-                pollingInterval = null;
-            }
+            clearInterval(pollingInterval);
+            pollingInterval = null;
         }
 
         function updateStatus() {
-            fetch('/api/status')
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('status').innerText = data.estado;
-                    document.getElementById('total').innerText = data.total;
-                    document.getElementById('piezas').innerText = data.piezas;
-
-                    let html = '';
-                    data.detalles.forEach(d => {
-                        if (d.imp > 0) {
-                            html += '<div class="row"><span class="den">$' + d.den + '</span> <span>' + d.cant + ' u.</span> <span>$' + d.imp + '</span></div>';
-                        }
-                    });
-                    document.getElementById('grid').innerHTML = html;
-                })
-                .catch(e => document.getElementById('status').innerText = 'Error conexion');
+            fetch('/api/status').then(r => r.json()).then(data => {
+                document.getElementById('status').innerText = data.estado;
+                document.getElementById('total').innerText = data.total;
+                document.getElementById('piezas').innerText = data.piezas;
+                let html = '';
+                data.detalles.forEach(d => {
+                    if (d.imp > 0) {
+                        html += `<div class="data-row"><strong>$${d.den}</strong> <span>${d.cant} u.</span> <span>$${d.imp}</span></div>`;
+                    }
+                });
+                document.getElementById('grid').innerHTML = html;
+            }).catch(() => document.getElementById('status').innerText = 'ERROR DE RED');
         }
 
         function startMachine() { fetch('/api/start', { method: 'POST' }); }
+        function resetMachine() { if (confirm('¿Limpiar contadores?')) fetch('/api/reset', { method: 'POST' }); }
 
-        function resetMachine() {
-            if (confirm('Seguro RESETEAR y BORRAR cuenta?')) {
-                fetch('/api/reset', { method: 'POST' });
-            }
-        }
-
-
-
-        // Summary (Egreso)
         function loadSummary() {
-            fetch('/api/status')
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('summaryTotal').innerText = data.total;
-                    document.getElementById('summaryPiezas').innerText = data.piezas;
-
-                    let html = '';
-                    data.detalles.forEach(d => {
-                        if (d.imp > 0) {
-                            html += '<div class="row"><span class="den">$' + d.den + '</span> <span>' + d.cant + ' u.</span> <span>$' + d.imp + '</span></div>';
-                        }
-                    });
-                    document.getElementById('summaryGrid').innerHTML = html;
+            fetch('/api/status').then(r => r.json()).then(data => {
+                document.getElementById('summaryTotal').innerText = data.total;
+                document.getElementById('summaryPiezas').innerText = data.piezas;
+                let html = '';
+                data.detalles.forEach(d => {
+                    if (d.imp > 0) html += `<div class="data-row"><strong>$${d.den}</strong> <span>${d.cant} u.</span> <span>$${d.imp}</span></div>`;
                 });
+                document.getElementById('summaryGrid').innerHTML = html;
+            });
         }
 
         function exportSummary() {
-            const total = document.getElementById('summaryTotal').innerText;
-            const piezas = document.getElementById('summaryPiezas').innerText;
-            const fecha = new Date().toLocaleString('es-AR');
-
-            const texto = 'RESUMEN FIN DE DIA\n' +
-                'Fecha: ' + fecha + '\n' +
-                'Total: $ ' + total + '\n' +
-                'Piezas: ' + piezas + '\n\n' +
-                'Generado por Judas Remote';
-
-            const blob = new Blob([texto], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
+            const content = `RESUMEN JUDAS REMOTE\nFecha: ${new Date().toLocaleString()}\nTotal: $${document.getElementById('summaryTotal').innerText}\nPiezas: ${document.getElementById('summaryPiezas').innerText}`;
+            const blob = new Blob([content], { type: 'text/plain' });
             const a = document.createElement('a');
-            a.href = url;
-            a.download = 'fin_dia_' + Date.now() + '.txt';
+            a.href = URL.createObjectURL(blob);
+            a.download = `Cierre_${Date.now()}.txt`;
             a.click();
-            URL.revokeObjectURL(url);
         }
+
+        // Initial state
+        document.getElementById('sidebar').style.display = 'none';
     </script>
 </body>
 
