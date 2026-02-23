@@ -71,11 +71,16 @@
             width: 100%;
             margin-top: 10px;
             font-weight: bold;
-            transition: transform 0.1s;
+            transition: transform 0.1s, opacity 0.2s;
         }
 
         button:active {
             transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
 
         .btn-primary {
@@ -92,6 +97,10 @@
 
         .btn-secondary {
             background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #e0a800 0%, #c69500 100%);
         }
 
         /* Counting Interface Styles */
@@ -112,8 +121,24 @@
             background: #1d4399;
             padding: 10px;
             border-radius: 5px;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
             font-weight: bold;
+        }
+
+        .serial-bar {
+            padding: 6px 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        .serial-bar.connected {
+            background: #1a7a3a;
+        }
+
+        .serial-bar.disconnected {
+            background: #8b1a1a;
         }
 
         .grid {
@@ -149,6 +174,27 @@
         .summary-item strong {
             font-size: 1.2em;
         }
+
+        /* Feedback toast */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1em;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        #toast.show {
+            opacity: 1;
+        }
     </style>
 </head>
 
@@ -180,44 +226,40 @@
     <div id="ingresoPage" class="page">
         <div class="card">
             <h2>Conteo de Billetes</h2>
-            <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();"
-                style="font-size: 0.9em; padding: 8px;">Volver al Menu</button>
 
-            <div class="status-bar" id="status">Desconectado</div>
-            <div class="total-display">$ <span id="total">0</span></div>
-            <div class="piezas-display"><span id="piezas">0</span> piezas</div>
+            <div class="serial-bar disconnected" id="serialBar">⚫ Máquina: Desconectada</div>
+            <div class="status-bar" id="status">Iniciando...</div>
+
+            <div style="margin: 20px 0; border: 2px solid rgba(255,255,255,0.2); padding: 15px; border-radius: 10px;">
+                <div style="font-size: 0.9em; opacity: 0.8; margin-bottom: 5px;">TOTAL SESIÓN</div>
+                <div class="total-display">$ <span id="total">0</span></div>
+                <div class="piezas-display" style="margin-bottom: 15px;"><span id="piezas">0</span> piezas</div>
+
+                <div
+                    style="border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; display: flex; justify-content: space-around; align-items: center;">
+                    <div>
+                        <div style="font-size: 0.8em; opacity: 0.7;">LOTE ACTUAL</div>
+                        <div style="font-size: 1.5em; font-weight: bold;">$ <span id="loteTotal">0</span></div>
+                    </div>
+                    <div>
+                        <div style="font-size: 0.8em; opacity: 0.7;">PIEZAS LOTE</div>
+                        <div style="font-size: 1.5em; font-weight: bold;"><span id="lotePiezas">0</span> u.</div>
+                    </div>
+                </div>
+            </div>
 
             <div class="grid" id="grid">
                 <!-- Filas generadas por JS -->
             </div>
 
-            <!-- DEBUG SECTION -->
-            <div style="background: rgba(255,255,255,0.1); padding: 10px; margin: 20px 0; border-radius: 8px;">
-                <h3 style="color: #fff; font-size: 1em; margin-bottom: 10px;">DEBUG - Array Conteo[]</h3>
-                <div id="debugConteo"
-                    style="max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.8em; color: #fff;">
-                    Cargando...
-                </div>
-            </div>
-
-            <!-- DEBUG PACKET RAW -->
-            <div
-                style="background: rgba(255,100,100,0.2); padding: 10px; margin: 20px 0; border-radius: 8px; border: 2px solid #f55;">
-                <h3 style="color: #fff; font-size: 1em; margin-bottom: 10px;">DEBUG - PAQUETE RAW COMPLETO</h3>
-                <div id="debugPacket"
-                    style="max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.8em; color: #fff;">
-                    Cargando...
-                </div>
-            </div>
-
-            <div style="display: flex; gap: 10px; margin: 20px 0;">
-                <button class="btn-secondary" onclick="setModeMix()" style="flex: 1;">Modo MIX (Discriminar)</button>
-                <button class="btn-secondary" onclick="setModeCount()" style="flex: 1;">Modo COUNT (Solo
-                    Contar)</button>
-            </div>
-
-            <button class="btn-primary" onclick="startMachine()">INICIAR MAQUINA</button>
-            <button class="btn-danger" onclick="resetMachine()">RESET / BORRAR TODO</button>
+            <!-- BOTÓN PRINCIPAL: INICIAR CONTEO -->
+            <button class="btn-success" id="btnStart" onclick="startCount()">
+                ▶ INICIAR CONTEO
+            </button>
+            <button class="btn-warning" id="btnStop" onclick="stopCount()" style="display:none;">
+                ⏹ TERMINAR CONTEO
+            </button>
+            <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">← VOLVER AL MENU</button>
         </div>
     </div>
 
@@ -247,6 +289,9 @@
         </div>
     </div>
 
+    <!-- Toast notification -->
+    <div id="toast"></div>
+
     <script>
         let pollingInterval = null;
 
@@ -267,7 +312,6 @@
             const userId = document.getElementById('userId').value;
             const userPass = document.getElementById('userPass').value;
 
-            // Demo credentials
             if (userId === 'admin' && userPass === '1234') {
                 document.getElementById('userName').innerText = userId;
                 showPage('menuPage');
@@ -303,8 +347,37 @@
                 .then(r => r.json())
                 .then(data => {
                     document.getElementById('status').innerText = data.estado;
-                    document.getElementById('total').innerText = data.total;
-                    document.getElementById('piezas').innerText = data.piezas;
+
+                    // SESSION TOTALS
+                    document.getElementById('total').innerText = data.totalImporte;
+                    document.getElementById('piezas').innerText = data.totalPiezasCount;
+
+                    // BATCH (LOTE) TOTALS
+                    document.getElementById('loteTotal').innerText = data.loteImporte;
+                    document.getElementById('lotePiezas').innerText = data.lotePiezas;
+
+                    // Update buttons based on state
+                    const btnStart = document.getElementById('btnStart');
+                    const btnStop = document.getElementById('btnStop');
+                    if (data.counting) {
+                        btnStart.style.display = 'none';
+                        btnStop.style.display = 'block';
+                    } else {
+                        btnStart.style.display = 'block';
+                        btnStop.style.display = 'none';
+                    }
+
+                    // Update serial connection indicator
+                    const serialBar = document.getElementById('serialBar');
+                    if (data.serialConectado) {
+                        serialBar.className = 'serial-bar connected';
+                        serialBar.innerText = '🟢 Máquina: Conectada (COM6)';
+                        btnStart.disabled = false;
+                    } else {
+                        serialBar.className = 'serial-bar disconnected';
+                        serialBar.innerText = '🔴 Máquina: Desconectada (reintentando...)';
+                        btnStart.disabled = true;
+                    }
 
                     let html = '';
                     data.detalles.forEach(d => {
@@ -312,66 +385,86 @@
                             html += '<div class="row"><span class="den">$' + d.den + '</span> <span>' + d.cant + ' u.</span> <span>$' + d.imp + '</span></div>';
                         }
                     });
-                    document.getElementById('grid').innerHTML = html;
+                    document.getElementById('grid').innerHTML = html || '<div style="color:rgba(255,255,255,0.6); padding:10px;">Sin billetes contados</div>';
                 })
-                .catch(e => document.getElementById('status').innerText = 'Error conexion');
-
-            // Fetch debug data
-            fetch('/api/debug-conteo')
-                .then(r => r.json())
-                .then(data => {
-                    let debugHtml = '<table style="width:100%; border-collapse: collapse;">';
-                    debugHtml += '<tr style="background: rgba(0,0,0,0.3);"><th>Index</th><th>Valor</th><th>ASCII</th></tr>';
-                    data.conteo.forEach(item => {
-                        debugHtml += '<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">';
-                        debugHtml += '<td>[' + item.index + ']</td>';
-                        debugHtml += '<td>' + item.valor + '</td>';
-                        debugHtml += '<td>"' + item.ascii + '"</td>';
-                        debugHtml += '</tr>';
-                    });
-                    debugHtml += '</table>';
-                    document.getElementById('debugConteo').innerHTML = debugHtml;
-                })
-                .catch(e => document.getElementById('debugConteo').innerText = 'Error cargando debug');
-
-            // Fetch debug packet
-            fetch('/api/debug-packet')
-                .then(r => r.json())
-                .then(data => {
-                    let packetHtml = '<div style="color: #ff6; margin-bottom: 5px;">Length: ' + data.length + ' bytes</div>';
-                    packetHtml += '<table style="width:100%; border-collapse: collapse;">';
-                    packetHtml += '<tr style="background: rgba(0,0,0,0.3);"><th>Index</th><th>Valor</th><th>ASCII</th></tr>';
-                    data.packet.forEach(item => {
-                        packetHtml += '<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">';
-                        packetHtml += '<td>[' + item.index + ']</td>';
-                        packetHtml += '<td>' + item.valor + '</td>';
-                        packetHtml += '<td>"' + item.ascii + '"</td>';
-                        packetHtml += '</tr>';
-                    });
-                    packetHtml += '</table>';
-                    document.getElementById('debugPacket').innerHTML = packetHtml;
-                })
-                .catch(e => document.getElementById('debugPacket').innerText = 'Error cargando packet');
+                .catch(e => {
+                    document.getElementById('status').innerText = 'Error conexion al servidor';
+                });
         }
 
-        function startMachine() { fetch('/api/start', { method: 'POST' }); }
+        // START COUNT - Init machine then send START_COUNT
+        function startCount() {
+            const btn = document.getElementById('btnStart');
+            btn.disabled = true;
+            btn.innerText = '⏳ Inicializando...';
+
+            // Step 1: Initialize machine (RESET → CLEAR → MODE_MIX)
+            fetch('/api/start', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status !== 'OK') {
+                        throw new Error(data.message || 'Init falló');
+                    }
+                    btn.innerText = '⏳ Iniciando conteo...';
+                    // Step 2: Send START_COUNT to begin counting
+                    return fetch('/api/begin-count', { method: 'POST' });
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'OK') {
+                        showToast('✅ Conteo iniciado. Coloque billetes.');
+                        btn.style.display = 'none';
+                        btn.disabled = false;
+                        btn.innerText = '▶ INICIAR CONTEO';
+                        document.getElementById('btnStop').style.display = 'block';
+                    } else {
+                        showToast('❌ Error: ' + (data.message || 'No conectado'));
+                        btn.innerText = '▶ INICIAR CONTEO';
+                        btn.disabled = false;
+                    }
+                })
+                .catch(e => {
+                    showToast('❌ Error: ' + e.message);
+                    btn.innerText = '▶ INICIAR CONTEO';
+                    btn.disabled = false;
+                });
+        }
+
+        function stopCount() {
+            const btn = document.getElementById('btnStop');
+            btn.disabled = true;
+            btn.innerText = '⏳ Terminando...';
+
+            fetch('/api/stop', { method: 'POST' })
+                .then(r => r.json())
+                .then(() => {
+                    showToast('⏹ Conteo finalizado');
+                    btn.style.display = 'none';
+                    btn.disabled = false;
+                    btn.innerText = '⏹ TERMINAR CONTEO';
+                    document.getElementById('btnStart').style.display = 'block';
+                })
+                .catch(e => {
+                    showToast('❌ Error al terminar conteo');
+                    btn.disabled = false;
+                    btn.innerText = '⏹ TERMINAR CONTEO';
+                });
+        }
 
         function resetMachine() {
-            if (confirm('Seguro RESETEAR y BORRAR cuenta?')) {
-                fetch('/api/reset', { method: 'POST' });
+            if (confirm('¿Seguro que querés RESETEAR y BORRAR el conteo?')) {
+                fetch('/api/reset', { method: 'POST' })
+                    .then(r => r.json())
+                    .then(() => showToast('🔄 Reset enviado'));
             }
         }
 
-        function setModeMix() {
-            fetch('/api/mode-mix', { method: 'POST' })
-                .then(r => r.json())
-                .then(data => alert('Cambiado a modo MIX (discrimina denominaciones)'));
-        }
-
-        function setModeCount() {
-            fetch('/api/mode-cnt', { method: 'POST' })
-                .then(r => r.json())
-                .then(data => alert('Cambiado a modo COUNT (solo cuenta piezas)'));
+        // Toast notification
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
         }
 
         // Summary (Egreso)

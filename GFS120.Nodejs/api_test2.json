@@ -1,0 +1,84 @@
+﻿{
+    "estado":  "Pausa / Start Request",
+    "serialConectado":  true,
+    "machineReady":  false,
+    "counting":  false,
+    "machineState":  "0x52",
+    "machineStateName":  "COUNTING_START_REQUEST",
+    "billsDetected":  false,
+    "canBeginCount":  false,
+    "loteImporte":  "0",
+    "lotePiezas":  0,
+    "totalImporte":  "0",
+    "totalPiezasCount":  0,
+    "detalles":  [
+                     {
+                         "den":  "20000",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "10000",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "2000",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "1000",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "500",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "200",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "100",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "50",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "20",
+                         "cant":  0,
+                         "imp":  0
+                     },
+                     {
+                         "den":  "10",
+                         "cant":  0,
+                         "imp":  0
+                     }
+                 ],
+    "errors":  {
+                   "hasErrors":  false,
+                   "list":  [
+
+                            ],
+                   "jam":  false,
+                   "countingError":  false,
+                   "abnormalDevice":  false,
+                   "dischargingFailure":  false,
+                   "rejectFull":  false,
+                   "stackerFull":  false
+               },
+    "sensors":  {
+                    "hopper":  false,
+                    "stacker":  false,
+                    "reject":  true
+                },
+    "frameCount":  143
+}

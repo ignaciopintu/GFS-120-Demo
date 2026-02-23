@@ -1,192 +1,297 @@
+/**
+ * GFS-120 Server — Node.js
+ * Thin HTTP API layer over the protocol engine and state machine.
+ * 
+ * Architecture:
+ *   gfs120Protocol.js   → Serial I/O, framing, ACK/NAK, retries
+ *   gfs120StateMachine.js → State parsing, error flags, denom counts
+ *   server.js (this)     → Express API endpoints + glue logic
+ */
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const os = require('os');
-const serial = require('./serialManager');
-const parser = require('./parser/denomination16.js');
+const config = require('./config');
+const { GFS120Protocol, CMD } = require('./gfs120Protocol');
+const { GFS120StateMachine } = require('./gfs120StateMachine');
 
+// ─── Setup ─────────────────────────────────────────────────
 const app = express();
-const port = process.env.SERVER_PORT || 8080;
-const serialPortName = process.env.SERIAL_PORT || (os.platform() === 'linux' ? '/dev/ttyUSB0' : 'COM6');
-const serialBaud = parseInt(process.env.SERIAL_BAUD || '2400');
-const isSimulation = process.env.SIMULATE_GFS120 === 'true';
+const port = config.port;
+const isSimulation = config.isSimulation;
 
-// STATE
-const State = {
-    uiStateText: "Iniciando...",
-    lastPacket: [],
-    conteoArray: [], // Legacy compat
-    piezas: { 20000: 0, 10000: 0, 2000: 0, 1000: 0, 500: 0, 200: 0, 100: 0, 50: 0, 20: 0 },
-    parcial: { 20000: 0, 10000: 0, 2000: 0, 1000: 0, 500: 0, 200: 0, 100: 0, 50: 0, 20: 0 },
-    snap: { 20000: 0, 10000: 0, 2000: 0, 1000: 0, 500: 0, 200: 0, 100: 0, 50: 0, 20: 0 }
-};
+const protocol = new GFS120Protocol();
+const machine = new GFS120StateMachine();
 
 app.use(cors());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
-// --- SERIAL INIT ---
+// ─── Serial Init ───────────────────────────────────────────
 if (!isSimulation) {
-    serial.init({ portName: serialPortName, baudRate: serialBaud }, (packet) => {
-        // Callback for full frames
-        const parsed = parser.parseDenom16(packet);
-        if (parsed) {
-            updateState(parsed, packet);
-        } else {
-            console.log(`[SERVER] Packet received but INVALID (See Parser Warns)`);
+    protocol.init({
+        portName: config.serialPort,
+        baudRate: config.baudRate,
+    });
+
+    // Wire protocol events to state machine
+    protocol.on('frame', (frame) => {
+        machine.handleFrame(frame);
+
+        // ─── MANUAL START CONTROL ───────────────────────────────────────
+        // The machine does NOT auto-start. Counting only begins when the
+        // user explicitly clicks "Iniciar Conteo" (which calls /api/begin-count).
+        //
+        // ONLY auto-continue on 0x52 (batch pause): this is when the machine
+        // pauses between batches within an already-active session.
+        // ────────────────────────────────────────────────────────────────
+        if (machine.counting) {
+            if (machine.COUNTING_START_REQUEST) {
+                console.log('[AUTO] Batch pause (0x52) → auto-continuing within session');
+                protocol.sendCommand(CMD.START_COUNT);
+            }
         }
+    });
+
+    protocol.on('connected', () => {
+        console.log('[SERVER] Serial connection established');
+    });
+
+    protocol.on('disconnected', () => {
+        console.log('[SERVER] Serial connection lost — will reconnect');
     });
 } else {
     console.log('[SIM] Running in Simulation Mode');
 }
 
-// --- LOGIC ---
-function updateState(result, rawPacket) {
-    // Log success so user sees it working in terminal
-    process.stdout.write('+'); // Heartbeat for valid frame
+// ─── Initialization Sequence ───────────────────────────────
+/**
+ * Execute the proven init sequence from the C# reference:
+ *   1. RESET → wait ACK (with retries)
+ *   2. CLEAR_RESULTS → wait ACK
+ *   3. MODE_MIX → wait ACK
+ * Returns { success: boolean, step?: string }
+ */
+async function initSequence() {
+    console.log('[INIT] ─── Starting initialization sequence ───');
 
-    // rawPacket for debug
-    State.lastPacket = Array.from(rawPacket);
-    State.conteoArray = State.lastPacket.slice(7, 31); // Legacy view
+    // Step 1: RESET
+    console.log('[INIT] Step 1/3: Sending RESET...');
+    const resetAck = await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 3 });
+    if (!resetAck) {
+        return { success: false, step: 'RESET — no ACK after 3 retries' };
+    }
+    await sleep(100);
 
-    // UI Text
-    switch (result.state) {
-        case 0x50: State.uiStateText = "Esperando billetes..."; break;
-        case 0x51: State.uiStateText = "Contando..."; break;
-        case 0x52: State.uiStateText = "Pausa / Start Request"; break;
-        default: State.uiStateText = `Estado: ${result.state}`;
+    // Step 2: CLEAR RESULTS
+    console.log('[INIT] Step 2/3: Sending CLEAR_RESULTS...');
+    const clearAck = await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 3 });
+    if (!clearAck) {
+        console.warn('[INIT] CLEAR_RESULTS no ACK — continuing anyway (non-critical)');
+    }
+    await sleep(50);
+
+    // Step 3: MODE_MIX
+    console.log('[INIT] Step 3/3: Sending MODE_MIX...');
+    const mixAck = await protocol.sendCommandWithAck(CMD.MODE_MIX, { timeoutMs: 2000, maxRetries: 3 });
+    if (!mixAck) {
+        return { success: false, step: 'MODE_MIX — no ACK after 3 retries' };
     }
 
-    // Update Counts
-    // result.counts has new snapshots
-    // Logic: if all zero, commit previous to parcial? 
-    // Simplified accumulation logic:
-    // Total = SavedParcial + CurrentSnap
-
-    // Check if new batch (all zero)
-    const allZero = Object.values(result.counts).every(v => v === 0);
-    if (allZero) {
-        // Commit current totals to parcial
-        // Wait, if all are zero, it implies reset or idle?
-        // Logic from C# was complicated. 
-        // Let's implement basics:
-        // Always update snap
-        State.snap = result.counts;
-    } else {
-        State.snap = result.counts;
-    }
-
-    // Re-calc Totals
-    // Simple version: Total = Parcial + Snap
-    for (const k in State.snap) {
-        State.piezas[k] = State.parcial[k] + State.snap[k];
-    }
+    console.log('[INIT] ─── Initialization complete ✅ ───');
+    return { success: true };
 }
 
-// --- ENDPOINTS ---
-app.post('/api/start', (req, res) => {
-    logReq('START');
-    if (isSimulation) return res.json({ status: 'OK [SIM]' });
-    const sent = serial.sendCommand([0x30, 0x31, 0x34]); // 014
-    res.json({ status: sent ? 'OK' : 'ERROR' });
+// ─── API Endpoints ─────────────────────────────────────────
+
+/**
+ * POST /api/start — Initialize machine (RESET → CLEAR → MODE_MIX)
+ * 
+ * This ONLY prepares the machine. It does NOT start counting.
+ * The user must then:
+ *   1. Place bills in the hopper (UI will show billsDetected = true)
+ *   2. Click "Iniciar Conteo" which calls /api/begin-count
+ */
+app.post('/api/start', async (req, res) => {
+    logReq('INIT MACHINE');
+
+    if (isSimulation) return res.json({ status: 'OK', message: 'Simulación' });
+
+    // Check for existing errors
+    const check = machine.canStartCount();
+    if (!check.ok) {
+        console.error(`[INIT] Blocked by errors: ${check.reason}`);
+        return res.json({ status: 'ERROR', message: check.reason });
+    }
+
+    try {
+        const result = await initSequence();
+
+        if (!result.success) {
+            console.error(`[INIT] Init failed at: ${result.step}`);
+            return res.json({ status: 'ERROR', message: `Init falló en: ${result.step}` });
+        }
+
+        machine.resetCounters();
+        machine.machineReady = true;  // Machine initialized, but NOT counting yet
+        machine.counting = false;     // Explicitly: do NOT auto-start
+
+        // Do NOT send START_COUNT here — wait for user to click "Iniciar Conteo"
+        machine.uiStateText = 'Máquina lista — Coloque billetes y presione Iniciar';
+        console.log('[INIT] Machine ready. Waiting for user to press BEGIN COUNT.');
+        res.json({ status: 'OK', message: 'Máquina inicializada. Coloque billetes y presione Iniciar.' });
+    } catch (err) {
+        console.error(`[INIT] Exception: ${err.message}`);
+        res.json({ status: 'ERROR', message: err.message });
+    }
 });
 
-app.post('/api/reset', (req, res) => {
-    logReq('RESET');
-    // Clear logic in memory
-    resetCounters();
-    if (isSimulation) return res.json({ status: 'OK [SIM]' });
-    const sent = serial.sendCommand([0x30, 0x31, 0x30]); // 010
-    res.json({ status: sent ? 'OK' : 'ERROR' });
+/**
+ * POST /api/begin-count — User explicitly starts counting
+ * 
+ * This is the ONLY way counting begins. The machine must be initialized
+ * first via /api/start. Ideally, bills should be in the hopper.
+ */
+app.post('/api/begin-count', async (req, res) => {
+    logReq('BEGIN COUNT (manual trigger)');
+
+    if (isSimulation) return res.json({ status: 'OK', message: 'Simulación' });
+
+    if (!machine.machineReady) {
+        return res.json({ status: 'ERROR', message: 'Máquina no inicializada. Llame /api/start primero.' });
+    }
+
+    const check = machine.canStartCount();
+    if (!check.ok) {
+        return res.json({ status: 'ERROR', message: check.reason });
+    }
+
+    try {
+        machine.counting = true;  // NOW enable session (auto-continue on 0x52 becomes active)
+
+        console.log('[COUNT] User triggered START_COUNT — sending to machine...');
+        await protocol.sendCommand(CMD.START_COUNT);
+
+        machine.uiStateText = 'Contando...';
+        res.json({ status: 'OK', message: 'Conteo iniciado' });
+    } catch (err) {
+        console.error(`[COUNT] Exception: ${err.message}`);
+        res.json({ status: 'ERROR', message: err.message });
+    }
 });
 
-app.post('/api/mode-mix', (req, res) => {
-    logReq('MODE MIX');
-    if (isSimulation) return res.json({ status: 'OK [SIM]' });
-    const sent = serial.sendCommand([0x30, 0x31, 0x32]); // 012
-    res.json({ status: sent ? 'OK' : 'ERROR' });
+/** POST /api/stop — End counting session */
+app.post('/api/stop', async (req, res) => {
+    logReq('STOP SESSION');
+    machine.stopSession();
+
+    if (!isSimulation) {
+        console.log('[STOP] Sending CANCEL...');
+        await protocol.sendCommand(CMD.REMOTE_CANCEL);
+
+        // Wait longer for machine to settle before clearing results
+        await sleep(500);
+
+        console.log('[STOP] Sending CLEAR...');
+        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 3 });
+
+        // Immediately request status to update UI
+        await protocol.sendCommand(CMD.STATUS);
+    }
+
+    console.log('[STOP] Session ended. Machine cleared, software counters retained.');
+    res.json({ status: 'OK', message: 'Conteo finalizado' });
 });
 
-app.post('/api/mode-cnt', (req, res) => {
-    logReq('MODE CNT');
-    if (isSimulation) return res.json({ status: 'OK [SIM]' });
-    const sent = serial.sendCommand([0x30, 0x31, 0x37]); // 017
-    res.json({ status: sent ? 'OK' : 'ERROR' });
+/** POST /api/reset — Full machine reset */
+app.post('/api/reset', async (req, res) => {
+    logReq('REMOTE RESET');
+    machine.resetCounters();
+    machine.stopSession();
+
+    if (isSimulation) return res.json({ status: 'OK', message: 'Simulación' });
+
+    try {
+        const resetAck = await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 3 });
+        await sleep(100);
+        const clearAck = await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+
+        const acked = resetAck && clearAck;
+        res.json({ status: acked ? 'OK' : 'TIMEOUT', message: 'Máquina reseteada' });
+    } catch (err) {
+        res.json({ status: 'ERROR', message: err.message });
+    }
 });
 
+/** POST /api/clear — Clear machine counters */
+app.post('/api/clear', async (req, res) => {
+    logReq('CLEAR MACHINE');
+
+    if (isSimulation) return res.json({ status: 'OK', message: 'Simulación' });
+
+    try {
+        const ack = await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 1000, maxRetries: 2 });
+        res.json({ status: ack ? 'OK' : 'TIMEOUT', message: 'Contadores borrados' });
+    } catch (err) {
+        res.json({ status: 'ERROR', message: err.message });
+    }
+});
+
+/** GET /api/status — Get full machine state */
 app.get('/api/status', (req, res) => {
-    const t = getTotals();
-    res.json({
-        estado: State.uiStateText,
-        total: t.importe.toLocaleString('es-AR'),
-        piezas: t.piezas,
-        detalles: Object.keys(State.piezas).map(k => ({
-            den: k,
-            cant: State.piezas[k],
-            imp: State.piezas[k] * parseInt(k)
-        }))
-    });
+    const serialConnected = isSimulation ? true : protocol.getStatus().connected;
+    res.json(machine.getApiState(serialConnected));
 });
 
-// Debug
+/** GET /api/debug-packet — Raw debug info */
 app.get('/api/debug-packet', (req, res) => {
     res.json({
-        packet: State.lastPacket.map((v, i) => ({ index: i, valor: v, ascii: String.fromCharCode(v) })),
-        length: State.lastPacket.length
+        frameCount: machine.frameCount,
+        serialStatus: protocol.getStatus(),
+        machineState: `0x${machine.sr1.toString(16)}`,
+        stateName: machine.sr1Name,
+        errors: machine.getErrorList(),
+        sensors: {
+            hopper: machine.HOPPER,
+            stacker: machine.STACKER,
+            reject: machine.REJECT,
+        },
     });
 });
-app.get('/api/debug-conteo', (req, res) => {
-    res.json({ conteo: State.conteoArray.map((v, i) => ({ index: i, valor: v, ascii: String.fromCharCode(v) })) });
-});
 
-
-// Helpers
-function resetCounters() {
-    for (let k in State.piezas) State.piezas[k] = 0;
-    for (let k in State.parcial) State.parcial[k] = 0;
-    for (let k in State.snap) State.snap[k] = 0;
-    State.uiStateText = "Reseteado";
-}
-
-function getTotals() {
-    let piezas = 0;
-    let importe = 0;
-    for (let k in State.piezas) {
-        let count = State.piezas[k];
-        piezas += count;
-        importe += count * parseInt(k);
+// ─── Polling Loop ──────────────────────────────────────────
+// Use a recursive timeout instead of setInterval to ensure we don't 
+// overlap commands if the machine is slow.
+async function pollStatus() {
+    if (!isSimulation && protocol.isConnected) {
+        try {
+            await protocol.sendCommand(CMD.STATUS);
+        } catch (err) {
+            console.error(`[POLL] Error: ${err.message}`);
+        }
     }
-    return { piezas, importe };
+    // Wait standard interval after the previous command FINISHED
+    setTimeout(pollStatus, 300);
 }
 
+// Start the smart polling
+pollStatus();
+
+// ─── Helpers ───────────────────────────────────────────────
 function logReq(name) {
-    const ts = new Date().toISOString().replace('T', ' ').split('.')[0];
-    console.log(`[${ts}] API: ${name}`);
+    console.log(`[API] ${new Date().toLocaleTimeString()}: ${name}`);
 }
 
-// HELPERS END
-
-// POLLING
-// POLLING
-setInterval(() => {
-    if (!isSimulation) {
-        serial.sendCommand([0x30, 0x31, 0x36]); // 016 Status Request
-    }
-}, 800); // 800ms (Slower for 2400 baud stability)
-
-// ... endpoint code ...
-
-// Logic helper logs
-function updateState(result, rawPacket) {
-    // rawPacket for debug
-    State.lastPacket = Array.from(rawPacket);
-    State.conteoArray = State.lastPacket.slice(7, 31); // Legacy view
-
-    // LOG SUCCESS for user visibility
-    console.log(`[PARSER] Frame Valid! State: ${result.state.toString(16)}`);
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+// ─── Server Start ──────────────────────────────────────────
 app.listen(port, () => {
-    console.log(`[SERVER] Running on port ${port}`);
-    console.log(`[CONFIG] Serial: ${serialPortName} @ ${serialBaud}`);
+    console.log(`\n╔══════════════════════════════════════════╗`);
+    console.log(`║  GFS-120 Server — http://localhost:${port}  ║`);
+    console.log(`╠══════════════════════════════════════════╣`);
+    console.log(`║  Serial: ${config.serialPort.padEnd(10)} @ ${config.baudRate} baud (7E1)  ║`);
+    console.log(`║  Simulation: ${String(isSimulation).padEnd(28)}║`);
+    console.log(`║  Polling: 300ms                          ║`);
+    console.log(`╚══════════════════════════════════════════╝\n`);
 });
