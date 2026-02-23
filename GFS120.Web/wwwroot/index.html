@@ -84,7 +84,8 @@
         /* Main Content */
         .main-content {
             flex-grow: 1;
-            padding: 20px;
+            padding: 0;
+            /* Expanded to full width */
             display: flex;
             flex-direction: column;
             width: 100%;
@@ -103,13 +104,13 @@
         /* Components */
         .card {
             background: var(--bg-card);
-            border-radius: 12px;
             padding: 24px;
             width: 100%;
-            max-width: 800px;
-            margin: 0 auto;
+            margin: 0;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
             color: var(--text-light);
+            min-height: 100vh;
+            /* Make it fill the page */
         }
 
         h1 {
