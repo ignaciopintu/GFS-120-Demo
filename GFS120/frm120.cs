@@ -579,17 +579,26 @@ namespace GFS120
                     
                     // Parseo directo de denominaciones (denomination:16, paquete 72 bytes)
                     // Las posiciones son fijas según el mapeo realizado
-                    snapPiezas100 = (datosRecibidos[45] - 48);
-                    snapPiezas200 = (datosRecibidos[42] - 48);
-                    snapPiezas500 = (datosRecibidos[39] - 48);
-                    snapPiezas1000 = (datosRecibidos[36] - 48);
-                    snapPiezas2000 = (datosRecibidos[33] - 48);
-                    snapPiezas10000 = (datosRecibidos[30] - 48);
-                    snapPiezas20000 = (datosRecibidos[27] - 48);
-                    
-                    // Mantener array conteo para compatibilidad con debug
-                    for (i = 0; i < 24 && (i + 7) < datosRecibidos.Count; i++)
-                        conteo[i] = datosRecibidos[i + 7];
+                    // CRITICAL: Validar que tenemos suficientes bytes antes de acceder
+                    if (datosRecibidos.Count >= 72)
+                    {
+                        snapPiezas100 = (datosRecibidos[45] - 48);
+                        snapPiezas200 = (datosRecibidos[42] - 48);
+                        snapPiezas500 = (datosRecibidos[39] - 48);
+                        snapPiezas1000 = (datosRecibidos[36] - 48);
+                        snapPiezas2000 = (datosRecibidos[33] - 48);
+                        snapPiezas10000 = (datosRecibidos[30] - 48);
+                        snapPiezas20000 = (datosRecibidos[27] - 48);
+                        
+                        // Mantener array conteo para compatibilidad con debug
+                        for (i = 0; i < 24 && (i + 7) < datosRecibidos.Count; i++)
+                            conteo[i] = datosRecibidos[i + 7];
+                    }
+                    else
+                    {
+                        // Paquete incompleto, ignorar y esperar el siguiente
+                        lblErrores.Text = $"Paquete incompleto: {datosRecibidos.Count} bytes (esperado: 72)";
+                    }
                 }
 
             }
