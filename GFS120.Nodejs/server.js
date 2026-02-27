@@ -13,6 +13,11 @@ const path = require('path');
 const config = require('./config');
 const { GFS120Protocol, CMD } = require('./gfs120Protocol');
 const { GFS120StateMachine } = require('./gfs120StateMachine');
+const { printTicket, printDepositTicket, setPrinterConfig } = require('./printer');
+
+// Initialize Printer Settings
+setPrinterConfig(config.printer);
+
 
 // ─── Setup ─────────────────────────────────────────────────
 const app = express();
@@ -182,6 +187,13 @@ app.post('/api/begin-count', async (req, res) => {
 /** POST /api/stop — End counting session */
 app.post('/api/stop', async (req, res) => {
     logReq('STOP SESSION');
+    const operatorUser = req.body.user || 'Operador';
+
+    // 1. Get the final state before clearing the machine
+    const serialConnected = isSimulation ? true : protocol.getStatus().connected;
+    const finalState = machine.getApiState(serialConnected);
+
+    // Stop the session in the machine object
     machine.stopSession();
 
     if (!isSimulation) {
@@ -199,6 +211,38 @@ app.post('/api/stop', async (req, res) => {
     }
 
     console.log('[STOP] Session ended. Machine cleared, software counters retained.');
+
+    // 2. Automatically print the deposit ticket
+    try {
+        // Remove formatted strings (e.g. from 12.000 to 12000)
+        const amountStr = String(finalState.totalImporte).replace(/\./g, '').replace(/,/g, '.');
+        const amount = parseFloat(amountStr) || 0;
+
+        if (amount > 0) {
+            console.log(`[TICKET] Sending deposit ticket for ${amount}...`);
+            const payload = {
+                amount: amount,
+                currency: "$",
+                transaction_id: `DEP-${Date.now()}`,
+                machine_id: "GFS-120",
+                user: operatorUser,
+                timestamp: new Date().toISOString()
+            };
+
+            // Print receipt asynchronously internally
+            printDepositTicket(payload).then(() => {
+                console.log('[TICKET] Deposit ticket printed successfully via direct serial.');
+            }).catch(err => {
+                console.error('[TICKET] Failed to print deposit ticket:', err.message);
+            });
+        } else {
+            console.log('[TICKET] Skipping ticket printing (Amount is 0).');
+        }
+    } catch (err) {
+        console.error('[TICKET] Error formulating ticket logic:', err.message);
+    }
+
+    // 3. Respond to the frontend
     res.json({ status: 'OK', message: 'Conteo finalizado' });
 });
 
@@ -256,6 +300,32 @@ app.get('/api/debug-packet', (req, res) => {
             reject: machine.REJECT,
         },
     });
+});
+
+/** 
+ * POST /ticket — Imprime ticket genérico (legacy compatibility with python server) 
+ */
+app.post('/ticket', async (req, res) => {
+    try {
+        const data = req.body;
+        await printTicket(data);
+        res.json({ status: "ok" });
+    } catch (err) {
+        res.status(400).json({ status: "error", detail: err.message });
+    }
+});
+
+/** 
+ * POST /deposit — Imprime comprobante de depósito (legacy compatibility with python server) 
+ */
+app.post('/deposit', async (req, res) => {
+    try {
+        const data = req.body;
+        await printDepositTicket(data);
+        res.json({ status: "ok" });
+    } catch (err) {
+        res.status(400).json({ status: "error", detail: err.message });
+    }
 });
 
 // ─── Polling Loop ──────────────────────────────────────────

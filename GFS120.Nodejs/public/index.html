@@ -435,10 +435,17 @@
             btn.disabled = true;
             btn.innerText = '⏳ Terminando...';
 
-            fetch('/api/stop', { method: 'POST' })
+            // Get user name to include in the ticket payload
+            const userName = document.getElementById('userName').innerText || 'Operador';
+
+            fetch('/api/stop', { 
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: userName })
+            })
                 .then(r => r.json())
                 .then(() => {
-                    showToast('⏹ Conteo finalizado');
+                    showToast('⏹ Conteo finalizado y Ticket impreso');
                     btn.style.display = 'none';
                     btn.disabled = false;
                     btn.innerText = '⏹ TERMINAR CONTEO';

@@ -11,6 +11,7 @@ const isWindows = os.platform() === 'win32';
 
 // Default serial port based on OS
 const defaultPort = isWindows ? 'COM6' : '/dev/ttyUSB0';
+const defaultPrinterPort = isWindows ? 'COM5' : '/dev/usb/lp0';
 
 // Export configuration with environment variable overrides
 module.exports = {
@@ -23,6 +24,14 @@ module.exports = {
 
     // Simulation mode
     isSimulation: process.env.SIMULATE_GFS120 === 'true',
+
+    // Receipt Printer Configuration
+    printer: {
+        port: process.env.PRINTER_PORT || defaultPrinterPort,
+        baud: parseInt(process.env.PRINTER_BAUD || '19200'),
+        cols: parseInt(process.env.PAPER_COLS || '32'),
+        dryRun: process.env.DRY_RUN === '1'
+    },
 
     // OS detection (for debugging/logging)
     platform: {
