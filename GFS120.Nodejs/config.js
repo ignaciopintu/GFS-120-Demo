@@ -10,8 +10,8 @@ const isLinux = os.platform() === 'linux';
 const isWindows = os.platform() === 'win32';
 
 // Default serial port based on OS
-const defaultPort = isWindows ? 'COM6' : '/dev/ttyUSB0';
-const defaultPrinterPort = isWindows ? 'COM5' : '/dev/usb/lp0';
+const defaultPort = isWindows ? 'COM6' : '/dev/ttyUSB1'; // Assuming GFS gets plugged in second
+const defaultPrinterPort = isWindows ? 'COM4' : '/dev/ttyUSB0';
 
 // Export configuration with environment variable overrides
 module.exports = {
