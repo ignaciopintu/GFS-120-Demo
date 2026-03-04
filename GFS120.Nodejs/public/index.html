@@ -218,6 +218,8 @@
             <p style="margin-bottom: 20px;">Bienvenido, <span id="userName">Usuario</span></p>
             <button class="btn-success" onclick="showPage('ingresoPage')">INGRESO</button>
             <button class="btn-primary" onclick="showPage('egresoPage')">EGRESO / FIN DE DIA</button>
+            <button class="btn-warning" onclick="testPrinter()" style="margin-top: 15px; margin-bottom: 15px;">🖨 TEST
+                IMPRESORA</button>
             <button class="btn-secondary" onclick="logout()">SALIR</button>
         </div>
     </div>
@@ -438,7 +440,7 @@
             // Get user name to include in the ticket payload
             const userName = document.getElementById('userName').innerText || 'Operador';
 
-            fetch('/api/stop', { 
+            fetch('/api/stop', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ user: userName })
@@ -464,6 +466,36 @@
                     .then(r => r.json())
                     .then(() => showToast('🔄 Reset enviado'));
             }
+        }
+
+        function testPrinter() {
+            const userName = document.getElementById('userName').innerText || 'Prueba';
+            showToast('🖨 Enviando prueba de impresión...');
+
+            const payload = {
+                amount: 15000,
+                currency: "$",
+                transaction_id: "TEST-" + Math.floor(Math.random() * 10000),
+                machine_id: "GFS-120 (Test)",
+                user: userName
+            };
+
+            fetch('/deposit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        showToast('✅ Ticket de prueba enviado');
+                    } else {
+                        showToast('❌ Error al imprimir: ' + data.detail);
+                    }
+                })
+                .catch(e => {
+                    showToast('❌ Error de conexión al imprimir');
+                });
         }
 
         // Toast notification
