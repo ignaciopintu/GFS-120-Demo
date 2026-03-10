@@ -341,6 +341,207 @@
             }
         }
 
+        /* API Test Page */
+        .api-group {
+            margin-bottom: 24px;
+        }
+
+        .api-group-title {
+            font-size: 0.75em;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-blue);
+            font-weight: 600;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(59, 130, 246, 0.15);
+        }
+
+        .api-btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .api-btn {
+            font-size: 0.8em !important;
+            padding: 12px 16px !important;
+            margin-top: 0 !important;
+            border-radius: 10px !important;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .api-btn .method-tag {
+            font-size: 0.7em;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .method-get {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .method-post {
+            background: rgba(59, 130, 246, 0.2);
+            color: var(--accent-blue);
+        }
+
+        .api-response-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 20px;
+            position: relative;
+            min-height: 150px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .api-response-box::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .api-response-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .api-response-box::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .response-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .response-header span {
+            font-size: 0.75em;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+        }
+
+        .response-meta {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            font-size: 0.75em;
+        }
+
+        .response-status {
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-weight: 600;
+        }
+
+        .response-status.ok {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .response-status.error {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+        }
+
+        .response-time {
+            color: var(--text-dim);
+        }
+
+        .json-viewer {
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: #e2e8f0;
+        }
+
+        .json-key { color: #93c5fd; }
+        .json-string { color: #86efac; }
+        .json-number { color: #fbbf24; }
+        .json-bool { color: #c084fc; }
+        .json-null { color: #94a3b8; }
+
+        .api-log {
+            margin-top: 16px;
+            max-height: 180px;
+            overflow-y: auto;
+            font-size: 0.75em;
+            font-family: 'Courier New', monospace;
+            color: var(--text-dim);
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .api-log::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .api-log::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 2px;
+        }
+
+        .log-entry {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .log-ok { color: var(--accent-green); }
+        .log-err { color: var(--accent-red); }
+        .log-time { color: #64748b; }
+
+        .auto-poll-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 0.85em;
+            margin-bottom: 16px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 100px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: var(--accent-blue);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(20px);
+        }
+
         /* Toast */
         #toast {
             position: fixed;
@@ -404,6 +605,11 @@
                     <div class="menu-icon">🖨️</div>
                     <h3>Probar Impresora</h3>
                     <p style="font-size: 0.8em; margin-bottom: 0;">Test de hardware</p>
+                </div>
+                <div class="menu-item" onclick="showPage('apiTestPage')">
+                    <div class="menu-icon">🔌</div>
+                    <h3>Test API ESP32</h3>
+                    <p style="font-size: 0.8em; margin-bottom: 0;">Probar endpoints Judas</p>
                 </div>
             </div>
 
@@ -509,6 +715,118 @@
         </div>
     </div>
 
+    <!-- API TEST PAGE -->
+    <div id="apiTestPage" class="page">
+        <div class="glass-card" style="max-width: 750px;">
+            <h1>🔌 Test API — ESP32 Judas</h1>
+            <p>Prueba cada endpoint individualmente. Las respuestas se muestran en tiempo real.</p>
+
+            <!-- Connection Indicator -->
+            <div style="display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;">
+                <div class="status-badge" id="apiTestBadge">
+                    <div class="status-dot"></div>
+                    <span id="apiTestConnText">ESP32: Consultando...</span>
+                </div>
+                <span id="apiTestBaseUrl" style="font-size: 0.75em; color: var(--text-dim); font-family: monospace;"></span>
+            </div>
+
+            <!-- Mode & Auto-Poll Toggles -->
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+                <div class="auto-poll-toggle" style="margin-bottom: 0; flex: 1;">
+                    <div class="toggle-switch" id="apiModeToggle" onclick="toggleApiMode()"></div>
+                    <span>Modo: <strong id="apiModeLabel">PROXY</strong></span>
+                </div>
+                <div class="auto-poll-toggle" style="margin-bottom: 0; flex: 1;">
+                    <div class="toggle-switch" id="apiAutoToggle" onclick="toggleApiAutoPoll()"></div>
+                    <span>Auto-Poll (<span id="apiPollLabel">OFF</span>)</span>
+                </div>
+            </div>
+            <div style="font-size: 0.72em; color: var(--text-dim); margin-bottom: 20px; padding: 8px 12px; background: rgba(0,0,0,0.15); border-radius: 8px;">
+                <strong>PROXY:</strong> Browser → Node.js (<code>/api/judas/*</code>) → ESP32 &nbsp;|&nbsp;
+                <strong>DIRECTO:</strong> Browser → ESP32 (<code id="apiDirectUrl">192.168.4.1/api/*</code>)
+            </div>
+
+            <!-- STATUS -->
+            <div class="api-group">
+                <div class="api-group-title">📡 Estado</div>
+                <div class="api-btn-grid">
+                    <button class="api-btn btn-secondary" style="grid-column: 1 / -1;" onclick="apiTest('GET', 'status')">
+                        <span class="method-tag method-get">GET</span> /api/status
+                    </button>
+                </div>
+            </div>
+
+            <!-- DEPOSIT -->
+            <div class="api-group">
+                <div class="api-group-title">💵 Depósito</div>
+                <div class="api-btn-grid">
+                    <button class="api-btn btn-success" onclick="apiTest('POST', 'deposit/start')">
+                        <span class="method-tag method-post">POST</span> deposit/start
+                    </button>
+                    <button class="api-btn btn-danger" onclick="apiTest('POST', 'deposit/stop')">
+                        <span class="method-tag method-post">POST</span> deposit/stop
+                    </button>
+                </div>
+            </div>
+
+            <!-- ESCROW -->
+            <div class="api-group">
+                <div class="api-group-title">🚪 Escrow</div>
+                <div class="api-btn-grid">
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/open')">
+                        <span class="method-tag method-post">POST</span> escrow/open
+                    </button>
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/close')">
+                        <span class="method-tag method-post">POST</span> escrow/close
+                    </button>
+                </div>
+            </div>
+
+            <!-- SOLENOIDS -->
+            <div class="api-group">
+                <div class="api-group-title">⚡ Solenoides (Todos)</div>
+                <div class="api-btn-grid">
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'solenoids/open')">
+                        <span class="method-tag method-post">POST</span> solenoids/open
+                    </button>
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'solenoids/close')">
+                        <span class="method-tag method-post">POST</span> solenoids/close
+                    </button>
+                </div>
+            </div>
+
+            <!-- SOL3 -->
+            <div class="api-group">
+                <div class="api-group-title">⚡ Solenoide 3 (Individual)</div>
+                <div class="api-btn-grid">
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'sol3/open')">
+                        <span class="method-tag method-post">POST</span> sol3/open
+                    </button>
+                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'sol3/close')">
+                        <span class="method-tag method-post">POST</span> sol3/close
+                    </button>
+                </div>
+            </div>
+
+            <!-- Response Viewer -->
+            <div class="api-response-box">
+                <div class="response-header">
+                    <span>Última Respuesta</span>
+                    <div class="response-meta">
+                        <span class="response-status" id="apiResStatus">—</span>
+                        <span class="response-time" id="apiResTime">—</span>
+                    </div>
+                </div>
+                <div class="json-viewer" id="apiResBody">Hace click en un endpoint para probar...</div>
+            </div>
+
+            <!-- Log -->
+            <div class="api-log" id="apiLog"></div>
+
+            <button class="btn-secondary" onclick="showPage('menuPage')" style="margin-top: 24px;">← Volver al Menú</button>
+        </div>
+    </div>
+
     <div id="toast"></div>
 
     <script>
@@ -526,6 +844,20 @@
                 stopPolling();
                 stopJudasPolling();
                 if (pageId === 'egresoPage') loadSummary();
+            }
+
+            if (pageId === 'apiTestPage') {
+                initApiTestPage();
+            } else {
+                // Stop auto-poll if leaving the API test page
+                if (apiAutoPollTimer) {
+                    clearInterval(apiAutoPollTimer);
+                    apiAutoPollTimer = null;
+                    const t = document.getElementById('apiAutoToggle');
+                    if (t) t.classList.remove('active');
+                    const l = document.getElementById('apiPollLabel');
+                    if (l) l.innerText = 'OFF';
+                }
             }
         }
 
@@ -661,6 +993,132 @@
                     if (data.status === 'OK') showToast(`✅ ${component} ${action}`);
                     else showToast(`❌ Error ${component}`);
                 });
+        }
+
+        // ─── API TEST PAGE ─────────────────────────────────
+        const ESP32_DIRECT = 'http://192.168.4.1/api';
+        let apiModeDirect = false; // false = Proxy (through Node), true = Direct to ESP32
+        let apiAutoPollTimer = null;
+        let apiLogEntries = [];
+
+        function getApiUrl(shortPath) {
+            if (apiModeDirect) {
+                // Direct: browser → ESP32
+                return ESP32_DIRECT + '/' + shortPath;
+            } else {
+                // Proxy: browser → Node.js → ESP32
+                if (shortPath === 'status') return '/api/judas/status';
+                return '/api/judas/' + shortPath;
+            }
+        }
+
+        function initApiTestPage() {
+            document.getElementById('apiTestBaseUrl').innerText = apiModeDirect ? ESP32_DIRECT : '/api/judas/*';
+            apiTest('GET', 'status');
+        }
+
+        function toggleApiMode() {
+            apiModeDirect = !apiModeDirect;
+            const toggle = document.getElementById('apiModeToggle');
+            const label = document.getElementById('apiModeLabel');
+            const urlLabel = document.getElementById('apiTestBaseUrl');
+            if (apiModeDirect) {
+                toggle.classList.add('active');
+                label.innerText = 'DIRECTO';
+                urlLabel.innerText = ESP32_DIRECT;
+            } else {
+                toggle.classList.remove('active');
+                label.innerText = 'PROXY';
+                urlLabel.innerText = '/api/judas/*';
+            }
+        }
+
+        async function apiTest(method, shortPath) {
+            const url = getApiUrl(shortPath);
+            const displayPath = apiModeDirect ? (ESP32_DIRECT + '/' + shortPath) : url;
+            const t0 = performance.now();
+            const statusEl = document.getElementById('apiResStatus');
+            const timeEl = document.getElementById('apiResTime');
+            const bodyEl = document.getElementById('apiResBody');
+
+            bodyEl.innerHTML = `<span style="color: var(--text-dim)">Enviando ${method} ${displayPath}...</span>`;
+
+            try {
+                const opts = { method, headers: { 'Content-Type': 'application/json' } };
+                if (method === 'POST') opts.body = JSON.stringify({});
+
+                const res = await fetch(url, opts);
+                const elapsed = Math.round(performance.now() - t0);
+                const data = await res.json();
+
+                statusEl.innerText = res.status + ' ' + res.statusText;
+                statusEl.className = 'response-status ' + (res.ok ? 'ok' : 'error');
+                timeEl.innerText = elapsed + 'ms';
+                bodyEl.innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+
+                addApiLog(method, displayPath, res.status, elapsed, true);
+                updateApiTestBadge(data);
+            } catch (err) {
+                const elapsed = Math.round(performance.now() - t0);
+                statusEl.innerText = 'ERROR';
+                statusEl.className = 'response-status error';
+                timeEl.innerText = elapsed + 'ms';
+                const hint = apiModeDirect
+                    ? `¿El ESP32 está encendido y accesible?\nPosible bloqueo CORS si es request directo desde el browser.`
+                    : `¿El servidor Node.js está corriendo?\n¿El Node.js puede alcanzar al ESP32?`;
+                bodyEl.innerHTML = `<span style="color: var(--accent-red)">${err.message}</span>\n\n<span style="color: var(--text-dim)">${hint}\nURL: ${url}</span>`;
+
+                addApiLog(method, displayPath, 'ERR', elapsed, false);
+                updateApiTestBadge(null);
+            }
+        }
+
+        function syntaxHighlight(json) {
+            return json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?/g, (match, p1, p2, p3) => {
+                    let cls = 'json-string';
+                    if (p3) cls = 'json-key';
+                    return `<span class="${cls}">${p1}</span>${p3 || ''}`;
+                })
+                .replace(/\b(true|false)\b/g, '<span class="json-bool">$1</span>')
+                .replace(/\bnull\b/g, '<span class="json-null">null</span>')
+                .replace(/\b(-?\d+\.?\d*)\b/g, '<span class="json-number">$1</span>');
+        }
+
+        function addApiLog(method, endpoint, status, ms, ok) {
+            const now = new Date().toLocaleTimeString();
+            const cls = ok ? 'log-ok' : 'log-err';
+            const entry = `<div class="log-entry"><span class="log-time">[${now}]</span> <span class="${cls}">${method} ${endpoint} → ${status} (${ms}ms)</span></div>`;
+            apiLogEntries.unshift(entry);
+            if (apiLogEntries.length > 50) apiLogEntries.pop();
+            document.getElementById('apiLog').innerHTML = apiLogEntries.join('');
+        }
+
+        function updateApiTestBadge(data) {
+            const badge = document.getElementById('apiTestBadge');
+            const text = document.getElementById('apiTestConnText');
+            if (data) {
+                badge.className = 'status-badge status-online';
+                text.innerText = 'ESP32: Conectado';
+            } else {
+                badge.className = 'status-badge status-offline';
+                text.innerText = 'ESP32: Sin conexión';
+            }
+        }
+
+        function toggleApiAutoPoll() {
+            const toggle = document.getElementById('apiAutoToggle');
+            const label = document.getElementById('apiPollLabel');
+            if (apiAutoPollTimer) {
+                clearInterval(apiAutoPollTimer);
+                apiAutoPollTimer = null;
+                toggle.classList.remove('active');
+                label.innerText = 'OFF';
+            } else {
+                apiAutoPollTimer = setInterval(() => apiTest('GET', 'status'), 1000);
+                toggle.classList.add('active');
+                label.innerText = '1s';
+            }
         }
 
         function testPrinter() {
