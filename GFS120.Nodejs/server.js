@@ -328,23 +328,62 @@ app.post('/deposit', async (req, res) => {
     }
 });
 
-// ─── Polling Loop ──────────────────────────────────────────
-// Use a recursive timeout instead of setInterval to ensure we don't 
-// overlap commands if the machine is slow.
-async function pollStatus() {
-    if (!isSimulation && protocol.isConnected) {
-        try {
-            await protocol.sendCommand(CMD.STATUS);
-        } catch (err) {
-            console.error(`[POLL] Error: ${err.message}`);
-        }
-    }
-    // Wait standard interval after the previous command FINISHED
-    setTimeout(pollStatus, 300);
-}
+// ─── JudasController (ESP32) ──────────────────────────────
+const { JudasController } = require('./judasController');
+const judas = new JudasController(config.judas);
+judas.startPolling();
 
-// Start the smart polling
-pollStatus();
+/**
+ * Judas ESP32 Control Endpoints
+ */
+app.get('/api/judas/status', (req, res) => {
+    res.json(judas.getApiState());
+});
+
+app.post('/api/judas/deposit/:action', async (req, res) => {
+    try {
+        const action = req.params.action; // start, stop
+        if (action === 'start') await judas.startDeposit();
+        else if (action === 'stop') await judas.stopDeposit();
+        res.json({ status: 'OK' });
+    } catch (err) {
+        res.status(500).json({ status: 'ERROR', message: err.message });
+    }
+});
+
+app.post('/api/judas/escrow/:action', async (req, res) => {
+    try {
+        const action = req.params.action; // open, close
+        if (action === 'open') await judas.openEscrow();
+        else if (action === 'close') await judas.closeEscrow();
+        res.json({ status: 'OK' });
+    } catch (err) {
+        res.status(500).json({ status: 'ERROR', message: err.message });
+    }
+});
+
+app.post('/api/judas/solenoids/:action', async (req, res) => {
+    try {
+        const action = req.params.action; // open, close
+        if (action === 'open') await judas.openSolenoids();
+        else if (action === 'close') await judas.closeSolenoids();
+        res.json({ status: 'OK' });
+    } catch (err) {
+        res.status(500).json({ status: 'ERROR', message: err.message });
+    }
+});
+
+app.post('/api/judas/sol3/:action', async (req, res) => {
+    try {
+        const action = req.params.action; // open, close
+        if (action === 'open') await judas.openSol3();
+        else if (action === 'close') await judas.closeSol3();
+        res.json({ status: 'OK' });
+    } catch (err) {
+        res.status(500).json({ status: 'ERROR', message: err.message });
+    }
+});
+
 
 // ─── Helpers ───────────────────────────────────────────────
 function logReq(name) {

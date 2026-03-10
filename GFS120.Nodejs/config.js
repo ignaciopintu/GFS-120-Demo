@@ -33,6 +33,12 @@ module.exports = {
         dryRun: process.env.DRY_RUN === '1'
     },
 
+    // JudasController ESP32 Configuration
+    judas: {
+        baseUrl: process.env.JUDAS_API_URL || 'http://192.168.4.1/api',
+        pollInterval: 1000 // ms
+    },
+
     // OS detection (for debugging/logging)
     platform: {
         isLinux,

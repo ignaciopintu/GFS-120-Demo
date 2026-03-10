@@ -4,8 +4,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Judas Interface - Remote</title>
+    <title>Judas Interface - Premium Remote</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-deep: #0a0b10;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-orange: #f59e0b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
@@ -13,65 +28,106 @@
         }
 
         body {
-            background-color: #fff;
-            color: #333;
-            font-family: 'Segoe UI', sans-serif;
-            text-align: center;
-            padding: 20px;
+            background-color: var(--bg-deep);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(67, 41, 172, 0.15) 0px, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
         }
 
-        .card {
-            background: #285bd1ff;
-            border-radius: 15px;
-            padding: 30px;
-            margin: 10px auto;
-            max-width: 600px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-            color: #fff;
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 40px;
+            width: 100%;
+            max-width: 650px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+            transition: 0.5s;
+        }
+
+        .glass-card:hover::before {
+            left: 100%;
         }
 
         h1 {
-            color: #fff;
-            margin-bottom: 20px;
-            font-size: 2em;
+            font-size: 2.2em;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(to right, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         h2 {
-            color: #fff;
-            margin-bottom: 15px;
-            font-size: 1.5em;
+            font-size: 1.4em;
+            font-weight: 600;
+            margin-bottom: 24px;
+            color: var(--text-main);
         }
 
-        /* Login & Menu Styles */
+        p {
+            color: var(--text-dim);
+            margin-bottom: 24px;
+        }
+
+        /* Inputs */
         input {
             width: 100%;
-            padding: 12px;
-            margin: 10px 0;
-            border: none;
-            border-radius: 8px;
+            padding: 16px;
+            margin: 12px 0;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            color: #fff;
             font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
         }
 
-        .page {
-            display: none;
+        input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
         }
 
-        .page.active {
-            display: block;
-        }
-
-        /* Button Styles */
+        /* Buttons */
         button {
             border: none;
-            padding: 15px;
+            padding: 16px 24px;
             color: white;
-            border-radius: 8px;
-            font-size: 1.2em;
+            border-radius: 12px;
+            font-size: 1.1em;
+            font-weight: 600;
             cursor: pointer;
             width: 100%;
-            margin-top: 10px;
-            font-weight: bold;
-            transition: transform 0.1s, opacity 0.2s;
+            margin-top: 12px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
         }
 
         button:active {
@@ -79,121 +135,234 @@
         }
 
         button:disabled {
-            opacity: 0.5;
+            opacity: 0.4;
             cursor: not-allowed;
+            filter: grayscale(1);
         }
 
         .btn-primary {
-            background: linear-gradient(135deg, #4329acff 0%, #4329acff 100%);
+            background: var(--accent-blue);
+            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39);
         }
 
-        .btn-danger {
-            background: linear-gradient(135deg, #d03030ff 0%, #d03030ff 100%);
+        .btn-primary:hover {
+            background: #2563eb;
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45);
         }
 
         .btn-success {
-            background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+            background: var(--accent-green);
+            box-shadow: 0 4px 14px 0 rgba(16, 185, 129, 0.39);
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-danger {
+            background: var(--accent-red);
+            box-shadow: 0 4px 14px 0 rgba(239, 68, 68, 0.39);
         }
 
         .btn-secondary {
-            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
         }
 
         .btn-warning {
-            background: linear-gradient(135deg, #e0a800 0%, #c69500 100%);
+            background: var(--accent-orange);
+            box-shadow: 0 4px 14px 0 rgba(245, 158, 11, 0.39);
         }
 
-        /* Counting Interface Styles */
-        .total-display {
-            font-size: 3em;
+        /* Displays */
+        .total-container {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            padding: 30px;
+            margin: 24px 0;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .total-label {
+            font-size: 0.8em;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-blue);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .total-value {
+            font-size: 3.5em;
+            font-weight: 700;
             color: #fff;
-            font-weight: bold;
-            margin: 10px 0;
+            margin-bottom: 4px;
         }
 
-        .piezas-display {
-            font-size: 1.2em;
-            color: #fff;
-            margin-bottom: 20px;
+        .piezas-value {
+            font-size: 1.1em;
+            color: var(--text-dim);
         }
 
-        .status-bar {
-            background: #1d4399;
-            padding: 10px;
-            border-radius: 5px;
-            margin-bottom: 10px;
-            font-weight: bold;
-        }
-
-        .serial-bar {
-            padding: 6px 12px;
-            border-radius: 5px;
-            margin-bottom: 15px;
+        /* Status Bars */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 100px;
             font-size: 0.9em;
-            font-weight: bold;
+            font-weight: 600;
+            margin-bottom: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
         }
 
-        .serial-bar.connected {
-            background: #1a7a3a;
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4b5563;
         }
 
-        .serial-bar.disconnected {
-            background: #8b1a1a;
+        .status-online .status-dot {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
         }
 
-        .grid {
+        .status-offline .status-dot {
+            background: var(--accent-red);
+        }
+
+        /* Detail Grid */
+        .detail-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            text-align: left;
-            margin: 20px 0;
+            gap: 16px;
+            margin: 24px 0;
         }
 
-        .row {
+        .detail-row {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 12px 16px;
+            border-radius: 12px;
             display: flex;
             justify-content: space-between;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
-            padding: 5px 0;
-            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.03);
         }
 
-        .den {
-            font-weight: bold;
-            color: #fff;
+        .detail-den {
+            font-weight: 600;
+            color: var(--accent-blue);
         }
 
-        /* Summary Styles */
-        .summary-item {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 15px;
-            border-radius: 8px;
-            margin: 10px 0;
+        /* Menu Items */
+        .menu-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .menu-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-blue);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .menu-icon {
+            font-size: 2.5em;
+            margin-bottom: 8px;
+        }
+
+        /* Judas Mechanics Section */
+        .judas-section {
+            margin-top: 32px;
+            padding-top: 32px;
+            border-top: 1px solid var(--glass-border);
             text-align: left;
         }
 
-        .summary-item strong {
-            font-size: 1.2em;
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+            gap: 8px;
+            margin: 16px 0;
         }
 
-        /* Feedback toast */
+        .sensor-item {
+            padding: 8px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 0.75em;
+            text-align: center;
+            border: 1px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .sensor-active {
+            border-color: var(--accent-blue);
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent-blue);
+        }
+
+        .page {
+            display: none;
+            width: 100%;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .page.active {
+            display: flex;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Toast */
         #toast {
             position: fixed;
-            bottom: 30px;
+            bottom: 40px;
             left: 50%;
             transform: translateX(-50%);
-            background: #333;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
             color: #fff;
-            padding: 12px 24px;
-            border-radius: 8px;
-            font-size: 1em;
+            padding: 16px 32px;
+            border-radius: 16px;
+            z-index: 10000;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
             opacity: 0;
-            transition: opacity 0.3s;
+            transition: all 0.3s;
             pointer-events: none;
-            z-index: 9999;
         }
 
         #toast.show {
             opacity: 1;
+            bottom: 60px;
         }
     </style>
 </head>
@@ -202,346 +371,338 @@
 
     <!-- LOGIN PAGE -->
     <div id="loginPage" class="page active">
-        <div class="card">
-            <h1>Judas Remote - Login</h1>
-            <input type="text" id="userId" placeholder="ID Usuario" />
-            <input type="password" id="userPass" placeholder="Contrasena" />
+        <div class="glass-card">
+            <h1>Judas Interface</h1>
+            <p>Ingrese sus credenciales para continuar</p>
+            <input type="text" id="userId" placeholder="Usuario" />
+            <input type="password" id="userPass" placeholder="Contraseña" />
             <button class="btn-primary" onclick="login()">INGRESAR</button>
-            <p id="loginError" style="color: #ffcccc; margin-top: 10px;"></p>
+            <p id="loginError" style="color: var(--accent-red); margin-top: 16px; font-size: 0.9em;"></p>
         </div>
     </div>
 
     <!-- MENU PAGE -->
     <div id="menuPage" class="page">
-        <div class="card">
-            <h1>Menu Principal</h1>
-            <p style="margin-bottom: 20px;">Bienvenido, <span id="userName">Usuario</span></p>
-            <button class="btn-success" onclick="showPage('ingresoPage')">INGRESO</button>
-            <button class="btn-primary" onclick="showPage('egresoPage')">EGRESO / FIN DE DIA</button>
-            <button class="btn-warning" onclick="testPrinter()" style="margin-top: 15px; margin-bottom: 15px;">🖨 TEST
-                IMPRESORA</button>
-            <button class="btn-secondary" onclick="logout()">SALIR</button>
+        <div class="glass-card" style="max-width: 800px;">
+            <h1>Panel de Control</h1>
+            <p>Seleccione una operación para comenzar · Operador: <span id="userName"
+                    style="color: #fff; font-weight: 600;">-</span></p>
+
+            <div
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 20px;">
+                <div class="menu-item" onclick="showPage('ingresoPage')">
+                    <div class="menu-icon">💵</div>
+                    <h3>Ingreso Efectivo</h3>
+                    <p style="font-size: 0.8em; margin-bottom: 0;">Conteo y depósito</p>
+                </div>
+                <div class="menu-item" onclick="showPage('egresoPage')">
+                    <div class="menu-icon">📊</div>
+                    <h3>Reporte Cierre</h3>
+                    <p style="font-size: 0.8em; margin-bottom: 0;">Resumen del día</p>
+                </div>
+                <div class="menu-item" onclick="testPrinter()">
+                    <div class="menu-icon">🖨️</div>
+                    <h3>Probar Impresora</h3>
+                    <p style="font-size: 0.8em; margin-bottom: 0;">Test de hardware</p>
+                </div>
+            </div>
+
+            <button class="btn-secondary" onclick="logout()" style="margin-top: 40px; max-width: 200px;">Cerrar
+                Sesión</button>
         </div>
     </div>
 
-    <!-- INGRESO PAGE (Counting Interface) -->
+    <!-- INGRESO PAGE -->
     <div id="ingresoPage" class="page">
-        <div class="card">
-            <h2>Conteo de Billetes</h2>
+        <div class="glass-card">
+            <h2>Gestión de Depósito</h2>
 
-            <div class="serial-bar disconnected" id="serialBar">⚫ Máquina: Desconectada</div>
-            <div class="status-bar" id="status">Iniciando...</div>
+            <div style="display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap;">
+                <div class="status-badge" id="serialBadge">
+                    <div class="status-dot"></div> <span id="serialText">Máquina: -</span>
+                </div>
+                <div class="status-badge" id="judasBadge">
+                    <div class="status-dot"></div> <span id="judasText">Judas: -</span>
+                </div>
+            </div>
 
-            <div style="margin: 20px 0; border: 2px solid rgba(255,255,255,0.2); padding: 15px; border-radius: 10px;">
-                <div style="font-size: 0.9em; opacity: 0.8; margin-bottom: 5px;">TOTAL SESIÓN</div>
-                <div class="total-display">$ <span id="total">0</span></div>
-                <div class="piezas-display" style="margin-bottom: 15px;"><span id="piezas">0</span> piezas</div>
+            <div class="status-badge"
+                style="width: 100%; justify-content: center; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2);">
+                <span id="status">Esperando...</span>
+            </div>
+
+            <div class="total-container">
+                <div class="total-label">Subtotal Sesión</div>
+                <div class="total-value">$ <span id="total">0</span></div>
+                <div class="piezas-value"><span id="piezas">0</span> billetes procesados</div>
 
                 <div
-                    style="border-top: 1px solid rgba(255,255,255,0.2); padding-top: 10px; display: flex; justify-content: space-around; align-items: center;">
-                    <div>
-                        <div style="font-size: 0.8em; opacity: 0.7;">LOTE ACTUAL</div>
-                        <div style="font-size: 1.5em; font-weight: bold;">$ <span id="loteTotal">0</span></div>
+                    style="display: flex; justify-content: space-around; margin-top: 24px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.05);">
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.7em; text-transform: uppercase; color: var(--text-dim);">Lote Actual
+                        </div>
+                        <div style="font-size: 1.4em; font-weight: 600;">$ <span id="loteTotal">0</span></div>
                     </div>
-                    <div>
-                        <div style="font-size: 0.8em; opacity: 0.7;">PIEZAS LOTE</div>
-                        <div style="font-size: 1.5em; font-weight: bold;"><span id="lotePiezas">0</span> u.</div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.7em; text-transform: uppercase; color: var(--text-dim);">Piezas Lote
+                        </div>
+                        <div style="font-size: 1.4em; font-weight: 600;"><span id="lotePiezas">0</span> u.</div>
                     </div>
                 </div>
             </div>
 
-            <div class="grid" id="grid">
-                <!-- Filas generadas por JS -->
+            <div class="detail-grid" id="grid">
+                <!-- Por JS -->
             </div>
 
-            <!-- BOTÓN PRINCIPAL: INICIAR CONTEO -->
-            <button class="btn-success" id="btnStart" onclick="startCount()">
-                ▶ INICIAR CONTEO
-            </button>
-            <button class="btn-warning" id="btnStop" onclick="stopCount()" style="display:none;">
-                ⏹ TERMINAR CONTEO
-            </button>
-            <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">← VOLVER AL MENU</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <button class="btn-success" id="btnStart" onclick="startCount()">INICIAR</button>
+                <button class="btn-danger" id="btnStop" onclick="stopCount()" style="display:none;">TERMINAR</button>
+                <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">VOLVER</button>
+            </div>
+
+            <!-- JUDAS CONTROLS -->
+            <div class="judas-section">
+                <h2 style="font-size: 1.1em; color: var(--accent-blue);">Mecánica Judas</h2>
+
+                <div class="sensor-grid">
+                    <div class="sensor-item" id="sensor-entrance">ENTRANCE</div>
+                    <div class="sensor-item" id="sensor-z1">Z1</div>
+                    <div class="sensor-item" id="sensor-z2">Z2</div>
+                    <div class="sensor-item" id="sensor-z3">Z3</div>
+                    <div class="sensor-item" id="sensor-z4">Z4</div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <button class="btn-secondary" style="font-size: 0.85em;"
+                        onclick="judasAction('escrow', 'open')">ABRIR ESCROW</button>
+                    <button class="btn-secondary" style="font-size: 0.85em;"
+                        onclick="judasAction('escrow', 'close')">CERRAR ESCROW</button>
+                    <button class="btn-secondary" style="font-size: 0.85em;"
+                        onclick="judasAction('solenoids', 'open')">SOLENOIDES ON</button>
+                    <button class="btn-secondary" style="font-size: 0.85em;"
+                        onclick="judasAction('solenoids', 'close')">SOLENOIDES OFF</button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- EGRESO PAGE (End of Day) -->
+    <!-- SUMMARY PAGE -->
     <div id="egresoPage" class="page">
-        <div class="card">
-            <h2>Fin de Dia</h2>
-            <button class="btn-secondary" onclick="showPage('menuPage')" style="font-size: 0.9em; padding: 8px;">Volver
-                al Menu</button>
+        <div class="glass-card">
+            <h1>Cierre de Operación</h1>
+            <p>Resumen final de la sesión actual</p>
 
-            <div class="summary-item">
-                <strong>Total Contado:</strong><br>
-                $ <span id="summaryTotal">0</span>
+            <div class="total-container">
+                <div class="total-label">Monto Final</div>
+                <div class="total-value">$ <span id="summaryTotal">0</span></div>
+                <div class="piezas-value"><span id="summaryPiezas">0</span> billetes procesados</div>
             </div>
 
-            <div class="summary-item">
-                <strong>Total Piezas:</strong><br>
-                <span id="summaryPiezas">0</span> billetes
+            <div class="detail-grid" id="summaryGrid" style="text-align: left;">
+                <!-- Por JS -->
             </div>
 
-            <div class="summary-item">
-                <strong>Desglose:</strong>
-                <div id="summaryGrid" style="margin-top: 10px;"></div>
-            </div>
-
-            <button class="btn-primary" onclick="exportSummary()">EXPORTAR RESUMEN</button>
+            <button class="btn-primary" onclick="exportSummary()">Exportar Reporte (.txt)</button>
+            <button class="btn-secondary" onclick="showPage('menuPage')" style="margin-top: 16px;">Volver al
+                Menú</button>
         </div>
     </div>
 
-    <!-- Toast notification -->
     <div id="toast"></div>
 
     <script>
         let pollingInterval = null;
+        let judasPollingInterval = null;
 
-        // Page Navigation
         function showPage(pageId) {
             document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
             document.getElementById(pageId).classList.add('active');
 
             if (pageId === 'ingresoPage') {
                 startPolling();
-            } else if (pageId === 'egresoPage') {
-                loadSummary();
+                startJudasPolling();
+            } else {
+                stopPolling();
+                stopJudasPolling();
+                if (pageId === 'egresoPage') loadSummary();
             }
         }
 
-        // Login
         function login() {
-            const userId = document.getElementById('userId').value;
-            const userPass = document.getElementById('userPass').value;
-
-            if (userId === 'admin' && userPass === '1234') {
-                document.getElementById('userName').innerText = userId;
+            const u = document.getElementById('userId').value;
+            const p = document.getElementById('userPass').value;
+            if (u === 'admin' && p === '1234') {
+                document.getElementById('userName').innerText = u;
                 showPage('menuPage');
-                document.getElementById('loginError').innerText = '';
             } else {
-                document.getElementById('loginError').innerText = 'Credenciales incorrectas';
+                document.getElementById('loginError').innerText = 'Credenciales no válidas.';
             }
         }
 
         function logout() {
-            stopPolling();
+            showPage('loginPage');
             document.getElementById('userId').value = '';
             document.getElementById('userPass').value = '';
-            showPage('loginPage');
         }
 
-        // Polling for Ingreso (Counting)
+        // --- POLLING ---
         function startPolling() {
             if (pollingInterval) return;
-            pollingInterval = setInterval(updateStatus, 500);
-            updateStatus();
+            pollingInterval = setInterval(updateMachineStatus, 500);
+            updateMachineStatus();
         }
-
         function stopPolling() {
-            if (pollingInterval) {
-                clearInterval(pollingInterval);
-                pollingInterval = null;
-            }
+            if (pollingInterval) { clearInterval(pollingInterval); pollingInterval = null; }
         }
 
-        function updateStatus() {
-            fetch('/api/status')
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('status').innerText = data.estado;
+        function startJudasPolling() {
+            if (judasPollingInterval) return;
+            judasPollingInterval = setInterval(updateJudasStatus, 1000);
+            updateJudasStatus();
+        }
+        function stopJudasPolling() {
+            if (judasPollingInterval) { clearInterval(judasPollingInterval); judasPollingInterval = null; }
+        }
 
-                    // SESSION TOTALS
-                    document.getElementById('total').innerText = data.totalImporte;
-                    document.getElementById('piezas').innerText = data.totalPiezasCount;
+        // --- UPDATE LOGIC ---
+        function updateMachineStatus() {
+            fetch('/api/status').then(r => r.json()).then(data => {
+                document.getElementById('status').innerText = data.estado;
+                document.getElementById('total').innerText = data.totalImporte;
+                document.getElementById('piezas').innerText = data.totalPiezasCount;
+                document.getElementById('loteTotal').innerText = data.loteImporte;
+                document.getElementById('lotePiezas').innerText = data.lotePiezas;
 
-                    // BATCH (LOTE) TOTALS
-                    document.getElementById('loteTotal').innerText = data.loteImporte;
-                    document.getElementById('lotePiezas').innerText = data.lotePiezas;
+                const btnStart = document.getElementById('btnStart');
+                const btnStop = document.getElementById('btnStop');
+                if (data.counting) {
+                    btnStart.style.display = 'none';
+                    btnStop.style.display = 'flex';
+                } else {
+                    btnStart.style.display = 'flex';
+                    btnStop.style.display = 'none';
+                }
 
-                    // Update buttons based on state
-                    const btnStart = document.getElementById('btnStart');
-                    const btnStop = document.getElementById('btnStop');
-                    if (data.counting) {
-                        btnStart.style.display = 'none';
-                        btnStop.style.display = 'block';
-                    } else {
-                        btnStart.style.display = 'block';
-                        btnStop.style.display = 'none';
+                const badge = document.getElementById('serialBadge');
+                if (data.serialConectado) {
+                    badge.className = 'status-badge status-online';
+                    document.getElementById('serialText').innerText = 'Máquina: Online';
+                    btnStart.disabled = false;
+                } else {
+                    badge.className = 'status-badge status-offline';
+                    document.getElementById('serialText').innerText = 'Máquina: Offline';
+                    btnStart.disabled = true;
+                }
+
+                let html = '';
+                data.detalles.forEach(d => {
+                    if (d.cant > 0) {
+                        html += `<div class="detail-row"><span class="detail-den">$${d.den}</span> <span>${d.cant} u.</span><span>$${d.imp.toLocaleString('es-AR')}</span></div>`;
                     }
-
-                    // Update serial connection indicator
-                    const serialBar = document.getElementById('serialBar');
-                    if (data.serialConectado) {
-                        serialBar.className = 'serial-bar connected';
-                        serialBar.innerText = '🟢 Máquina: Conectada (COM6)';
-                        btnStart.disabled = false;
-                    } else {
-                        serialBar.className = 'serial-bar disconnected';
-                        serialBar.innerText = '🔴 Máquina: Desconectada (reintentando...)';
-                        btnStart.disabled = true;
-                    }
-
-                    let html = '';
-                    data.detalles.forEach(d => {
-                        if (d.imp > 0) {
-                            html += '<div class="row"><span class="den">$' + d.den + '</span> <span>' + d.cant + ' u.</span> <span>$' + d.imp + '</span></div>';
-                        }
-                    });
-                    document.getElementById('grid').innerHTML = html || '<div style="color:rgba(255,255,255,0.6); padding:10px;">Sin billetes contados</div>';
-                })
-                .catch(e => {
-                    document.getElementById('status').innerText = 'Error conexion al servidor';
                 });
+                document.getElementById('grid').innerHTML = html || '<div style="grid-column: 1/-1; opacity:0.5; padding:20px;">Sin billetes contados</div>';
+            });
         }
 
-        // START COUNT - Init machine then send START_COUNT
+        function updateJudasStatus() {
+            fetch('/api/judas/status').then(r => r.json()).then(data => {
+                const badge = document.getElementById('judasBadge');
+                if (data.connected) {
+                    badge.className = 'status-badge status-online';
+                    document.getElementById('judasText').innerText = 'Judas: Conectado';
+                } else {
+                    badge.className = 'status-badge status-offline';
+                    document.getElementById('judasText').innerText = 'Judas: Desconectado';
+                }
+
+                // Update Sensors
+                ['entrance', 'z1', 'z2', 'z3', 'z4'].forEach(s => {
+                    const el = document.getElementById(`sensor-${s}`);
+                    if (data.sensors[s]) el.classList.add('sensor-active');
+                    else el.classList.remove('sensor-active');
+                });
+            }).catch(e => {
+                document.getElementById('judasBadge').className = 'status-badge status-offline';
+                document.getElementById('judasText').innerText = 'Judas: Error API';
+            });
+        }
+
+        // --- ACTIONS ---
         function startCount() {
             const btn = document.getElementById('btnStart');
             btn.disabled = true;
-            btn.innerText = '⏳ Inicializando...';
-
-            // Step 1: Initialize machine (RESET → CLEAR → MODE_MIX)
+            btn.innerText = 'Inicializando...';
             fetch('/api/start', { method: 'POST' })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status !== 'OK') {
-                        throw new Error(data.message || 'Init falló');
-                    }
-                    btn.innerText = '⏳ Iniciando conteo...';
-                    // Step 2: Send START_COUNT to begin counting
+                .then(r => r.json()).then(data => {
+                    if (data.status !== 'OK') throw new Error(data.message);
                     return fetch('/api/begin-count', { method: 'POST' });
                 })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'OK') {
-                        showToast('✅ Conteo iniciado. Coloque billetes.');
-                        btn.style.display = 'none';
-                        btn.disabled = false;
-                        btn.innerText = '▶ INICIAR CONTEO';
-                        document.getElementById('btnStop').style.display = 'block';
-                    } else {
-                        showToast('❌ Error: ' + (data.message || 'No conectado'));
-                        btn.innerText = '▶ INICIAR CONTEO';
-                        btn.disabled = false;
-                    }
+                .then(r => r.json()).then(data => {
+                    if (data.status === 'OK') showToast('✅ Sesión iniciada');
+                    else showToast('❌ Error: ' + data.message);
                 })
-                .catch(e => {
-                    showToast('❌ Error: ' + e.message);
-                    btn.innerText = '▶ INICIAR CONTEO';
-                    btn.disabled = false;
-                });
+                .catch(e => showToast('❌ Error: ' + e.message))
+                .finally(() => { btn.disabled = false; btn.innerText = 'INICIAR'; });
         }
 
         function stopCount() {
-            const btn = document.getElementById('btnStop');
-            btn.disabled = true;
-            btn.innerText = '⏳ Terminando...';
-
-            // Get user name to include in the ticket payload
-            const userName = document.getElementById('userName').innerText || 'Operador';
-
+            const op = document.getElementById('userName').innerText || 'Operador';
             fetch('/api/stop', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ user: userName })
-            })
-                .then(r => r.json())
-                .then(() => {
-                    showToast('⏹ Conteo finalizado y Ticket impreso');
-                    btn.style.display = 'none';
-                    btn.disabled = false;
-                    btn.innerText = '⏹ TERMINAR CONTEO';
-                    document.getElementById('btnStart').style.display = 'block';
-                })
-                .catch(e => {
-                    showToast('❌ Error al terminar conteo');
-                    btn.disabled = false;
-                    btn.innerText = '⏹ TERMINAR CONTEO';
-                });
+                body: JSON.stringify({ user: op })
+            }).then(() => showToast('⏹ Sesión cerrada / Ticket impreso'));
         }
 
-        function resetMachine() {
-            if (confirm('¿Seguro que querés RESETEAR y BORRAR el conteo?')) {
-                fetch('/api/reset', { method: 'POST' })
-                    .then(r => r.json())
-                    .then(() => showToast('🔄 Reset enviado'));
-            }
+        function judasAction(component, action) {
+            fetch(`/api/judas/${component}/${action}`, { method: 'POST' })
+                .then(r => r.json()).then(data => {
+                    if (data.status === 'OK') showToast(`✅ ${component} ${action}`);
+                    else showToast(`❌ Error ${component}`);
+                });
         }
 
         function testPrinter() {
-            const userName = document.getElementById('userName').innerText || 'Prueba';
-            showToast('🖨 Enviando prueba de impresión...');
-
-            const payload = {
-                amount: 15000,
-                currency: "$",
-                transaction_id: "TEST-" + Math.floor(Math.random() * 10000),
-                machine_id: "GFS-120 (Test)",
-                user: userName
-            };
-
+            showToast('🖨 Imprimiendo prueba...');
             fetch('/deposit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'ok') {
-                        showToast('✅ Ticket de prueba enviado');
-                    } else {
-                        showToast('❌ Error al imprimir: ' + data.detail);
-                    }
-                })
-                .catch(e => {
-                    showToast('❌ Error de conexión al imprimir');
-                });
+                body: JSON.stringify({ amount: 100, user: 'Admin', machine_id: 'Test' })
+            });
         }
 
-        // Toast notification
         function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.innerText = msg;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 3000);
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
         }
 
-        // Summary (Egreso)
         function loadSummary() {
-            fetch('/api/status')
-                .then(r => r.json())
-                .then(data => {
-                    document.getElementById('summaryTotal').innerText = data.total;
-                    document.getElementById('summaryPiezas').innerText = data.piezas;
-
-                    let html = '';
-                    data.detalles.forEach(d => {
-                        if (d.imp > 0) {
-                            html += '<div class="row"><span class="den">$' + d.den + '</span> <span>' + d.cant + ' u.</span> <span>$' + d.imp + '</span></div>';
-                        }
-                    });
-                    document.getElementById('summaryGrid').innerHTML = html;
+            fetch('/api/status').then(r => r.json()).then(data => {
+                document.getElementById('summaryTotal').innerText = data.totalImporte;
+                document.getElementById('summaryPiezas').innerText = data.totalPiezasCount;
+                let html = '';
+                data.detalles.forEach(d => {
+                    if (d.cant > 0) {
+                        html += `<div class="detail-row"><span class="detail-den">$${d.den}</span> <span>${d.cant} u.</span><span>$${d.imp.toLocaleString('es-AR')}</span></div>`;
+                    }
                 });
+                document.getElementById('summaryGrid').innerHTML = html;
+            });
         }
 
         function exportSummary() {
-            const total = document.getElementById('summaryTotal').innerText;
-            const piezas = document.getElementById('summaryPiezas').innerText;
-            const fecha = new Date().toLocaleString('es-AR');
-
-            const texto = 'RESUMEN FIN DE DIA\n' +
-                'Fecha: ' + fecha + '\n' +
-                'Total: $ ' + total + '\n' +
-                'Piezas: ' + piezas + '\n\n' +
-                'Generado por Judas Remote';
-
-            const blob = new Blob([texto], { type: 'text/plain' });
+            const t = document.getElementById('summaryTotal').innerText;
+            const p = document.getElementById('summaryPiezas').innerText;
+            const content = `JUDAS REPORT\nTotal: $${t}\nPiezas: ${p}\nFecha: ${new Date().toLocaleString()}`;
+            const blob = new Blob([content], { type: 'text/plain' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'fin_dia_' + Date.now() + '.txt';
+            a.download = `reporte_${Date.now()}.txt`;
             a.click();
-            URL.revokeObjectURL(url);
         }
     </script>
 </body>
