@@ -80,6 +80,8 @@ class GFS120StateMachine {
         // Session control
         this.counting = false;       // User-initiated session active
         this.machineReady = false;    // Machine passed init sequence
+        this.countingFinished = false; // Set true when batch pause + hopper empty
+        this.escrowAutoOpened = false; // Set true when escrow was auto-opened after counting
 
         // Denomination counts
         this.currentBatch = emptyDenomMap();
@@ -233,6 +235,8 @@ class GFS120StateMachine {
     stopSession() {
         this.counting = false;
         this.machineReady = false;
+        this.countingFinished = false;
+        this.escrowAutoOpened = false;
     }
 
     resetCounters() {
@@ -241,6 +245,8 @@ class GFS120StateMachine {
             this.sessionTotal[k] = 0;
         }
         this.lastBatchSum = 0;
+        this.countingFinished = false;
+        this.escrowAutoOpened = false;
         this.uiStateText = 'Reseteado';
     }
 
@@ -260,6 +266,8 @@ class GFS120StateMachine {
             serialConectado: serialConnected,
             machineReady: this.machineReady,
             counting: this.counting,
+            countingFinished: this.countingFinished,
+            escrowAutoOpened: this.escrowAutoOpened,
             machineState: `0x${this.sr1.toString(16)}`,
             machineStateName: this.sr1Name,
 

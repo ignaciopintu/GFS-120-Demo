@@ -42,17 +42,37 @@ if (!isSimulation) {
     protocol.on('frame', (frame) => {
         machine.handleFrame(frame);
 
-        // ─── MANUAL START CONTROL ───────────────────────────────────────
-        // The machine does NOT auto-start. Counting only begins when the
-        // user explicitly clicks "Iniciar Conteo" (which calls /api/begin-count).
-        //
-        // ONLY auto-continue on 0x52 (batch pause): this is when the machine
-        // pauses between batches within an already-active session.
+        // ─── COUNTING SESSION LOGIC ─────────────────────────────────────
+        // When the machine is in an active counting session (machine.counting)
+        // and reports 0x52 (batch pause / start request):
+        //   - If hopper has bills → auto-continue (send START_COUNT)
+        //   - If hopper is empty  → counting finished → auto-open escrow
         // ────────────────────────────────────────────────────────────────
-        if (machine.counting) {
-            if (machine.COUNTING_START_REQUEST) {
-                console.log('[AUTO] Batch pause (0x52) → auto-continuing within session');
+        if (machine.counting && machine.COUNTING_START_REQUEST) {
+            if (machine.HOPPER) {
+                // Bills still in hopper — auto-continue counting
+                console.log('[AUTO] Batch pause (0x52) + hopper has bills → auto-continuing');
                 protocol.sendCommand(CMD.START_COUNT);
+            } else {
+                // Hopper empty — counting finished!
+                if (!machine.countingFinished) {
+                    machine.countingFinished = true;
+                    machine.counting = false;
+                    machine.uiStateText = '✅ Conteo finalizado — Retire los billetes';
+
+                    const serialConnected = protocol.getStatus().connected;
+                    const finalState = machine.getApiState(serialConnected);
+                    console.log(`[COUNT] ✅ Counting finished! Total: ${finalState.totalPiezasCount} billetes, $${finalState.totalImporte}`);
+
+                    // Auto-open escrow so user can retrieve bills
+                    console.log('[ESCROW] Auto-opening escrow for bill retrieval...');
+                    judas.openEscrow().then(() => {
+                        machine.escrowAutoOpened = true;
+                        console.log('[ESCROW] ✅ Escrow opened successfully');
+                    }).catch(err => {
+                        console.error('[ESCROW] ❌ Failed to open escrow:', err.message);
+                    });
+                }
             }
         }
     });
@@ -284,6 +304,32 @@ app.post('/api/clear', async (req, res) => {
 app.get('/api/status', (req, res) => {
     const serialConnected = isSimulation ? true : protocol.getStatus().connected;
     res.json(machine.getApiState(serialConnected));
+});
+
+/** POST /api/close-escrow-and-reset — Close escrow after bill retrieval, prepare for new count */
+app.post('/api/close-escrow-and-reset', async (req, res) => {
+    logReq('CLOSE ESCROW & RESET');
+
+    try {
+        // Close escrow via Judas ESP32
+        console.log('[ESCROW] Closing escrow...');
+        await judas.closeEscrow();
+        machine.escrowAutoOpened = false;
+        console.log('[ESCROW] ✅ Escrow closed');
+    } catch (err) {
+        console.error('[ESCROW] ❌ Failed to close escrow:', err.message);
+    }
+
+    // Reset machine state for a new counting session
+    machine.resetCounters();
+    machine.stopSession();
+
+    if (!isSimulation) {
+        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+    }
+
+    machine.uiStateText = 'Listo para nuevo conteo';
+    res.json({ status: 'OK', message: 'Escrow cerrado. Listo para nuevo conteo.' });
 });
 
 /** GET /api/debug-packet — Raw debug info */

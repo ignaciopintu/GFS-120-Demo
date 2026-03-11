@@ -632,7 +632,7 @@
                 </div>
             </div>
 
-            <div class="status-badge"
+            <div class="status-badge" id="statusBadge"
                 style="width: 100%; justify-content: center; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2);">
                 <span id="status">Esperando...</span>
             </div>
@@ -661,9 +661,10 @@
                 <!-- Por JS -->
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                <button class="btn-success" id="btnStart" onclick="startCount()">INICIAR</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;" id="actionButtons">
+                <button class="btn-success" id="btnStart" onclick="startCount()">INICIAR CONTEO</button>
                 <button class="btn-danger" id="btnStop" onclick="stopCount()" style="display:none;">TERMINAR</button>
+                <button class="btn-warning" id="btnCloseEscrow" onclick="closeEscrowAndReset()" style="display:none;">CERRAR ESCROW & NUEVO CONTEO</button>
                 <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">VOLVER</button>
             </div>
 
@@ -908,12 +909,30 @@
 
                 const btnStart = document.getElementById('btnStart');
                 const btnStop = document.getElementById('btnStop');
-                if (data.counting) {
+                const btnCloseEscrow = document.getElementById('btnCloseEscrow');
+                const statusBadge = document.getElementById('statusBadge');
+
+                if (data.countingFinished) {
+                    // Counting finished — show close escrow button
+                    btnStart.style.display = 'none';
+                    btnStop.style.display = 'none';
+                    btnCloseEscrow.style.display = 'flex';
+                    statusBadge.style.background = 'rgba(16, 185, 129, 0.15)';
+                    statusBadge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+                } else if (data.counting) {
+                    // Counting in progress
                     btnStart.style.display = 'none';
                     btnStop.style.display = 'flex';
+                    btnCloseEscrow.style.display = 'none';
+                    statusBadge.style.background = 'rgba(59, 130, 246, 0.1)';
+                    statusBadge.style.borderColor = 'rgba(59, 130, 246, 0.2)';
                 } else {
+                    // Idle — ready to start
                     btnStart.style.display = 'flex';
                     btnStop.style.display = 'none';
+                    btnCloseEscrow.style.display = 'none';
+                    statusBadge.style.background = 'rgba(59, 130, 246, 0.1)';
+                    statusBadge.style.borderColor = 'rgba(59, 130, 246, 0.2)';
                 }
 
                 const badge = document.getElementById('serialBadge');
@@ -992,6 +1011,25 @@
                 .then(r => r.json()).then(data => {
                     if (data.status === 'OK') showToast(`✅ ${component} ${action}`);
                     else showToast(`❌ Error ${component}`);
+                });
+        }
+
+        function closeEscrowAndReset() {
+            const btn = document.getElementById('btnCloseEscrow');
+            btn.disabled = true;
+            btn.innerText = 'Cerrando escrow...';
+            fetch('/api/close-escrow-and-reset', { method: 'POST' })
+                .then(r => r.json()).then(data => {
+                    if (data.status === 'OK') {
+                        showToast('✅ Escrow cerrado. Listo para nuevo conteo.');
+                    } else {
+                        showToast('❌ Error: ' + data.message);
+                    }
+                })
+                .catch(e => showToast('❌ Error: ' + e.message))
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerText = 'CERRAR ESCROW & NUEVO CONTEO';
                 });
         }
 
