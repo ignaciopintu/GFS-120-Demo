@@ -651,29 +651,7 @@
                 <button class="btn-secondary" id="btnVolver" onclick="showPage('menuPage'); stopPolling();" style="grid-column: span 2;">VOLVER</button>
             </div>
 
-            <!-- JUDAS CONTROLS -->
-            <div class="judas-section">
-                <h2 style="font-size: 1.1em; color: var(--accent-blue);">Mecánica Judas</h2>
 
-                <div class="sensor-grid">
-                    <div class="sensor-item" id="sensor-entrance">ENTRANCE</div>
-                    <div class="sensor-item" id="sensor-z1">Z1</div>
-                    <div class="sensor-item" id="sensor-z2">Z2</div>
-                    <div class="sensor-item" id="sensor-z3">Z3</div>
-                    <div class="sensor-item" id="sensor-z4">Z4</div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <button class="btn-secondary" style="font-size: 0.85em;"
-                        onclick="judasAction('escrow', 'open')">ABRIR ESCROW</button>
-                    <button class="btn-secondary" style="font-size: 0.85em;"
-                        onclick="judasAction('escrow', 'close')">CERRAR ESCROW</button>
-                    <button class="btn-secondary" style="font-size: 0.85em;"
-                        onclick="judasAction('solenoids', 'open')">SOLENOIDES ON</button>
-                    <button class="btn-secondary" style="font-size: 0.85em;"
-                        onclick="judasAction('solenoids', 'close')">SOLENOIDES OFF</button>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -1026,20 +1004,7 @@
                     judasDepositActive = false;
                 }
 
-                // Update Sensors (Only mutate DOM classes if state mismatches dataset caching)
-                if (data.sensors) {
-                    ['entrance', 'z1', 'z2', 'z3', 'z4'].forEach(s => {
-                        const el = document.getElementById(`sensor-${s}`);
-                        if (el) {
-                            const currentHtmlActive = el.classList.contains('sensor-active');
-                            const dataActive = Boolean(data.sensors[s]);
-                            if (currentHtmlActive !== dataActive) {
-                                if (dataActive) el.classList.add('sensor-active');
-                                else el.classList.remove('sensor-active');
-                            }
-                        }
-                    });
-                }
+
             }).catch(e => {
                 document.getElementById('judasBadge').className = 'status-badge status-offline';
                 document.getElementById('judasText').innerText = 'Judas: Error API';
