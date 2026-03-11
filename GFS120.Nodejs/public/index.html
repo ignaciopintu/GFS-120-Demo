@@ -1098,10 +1098,17 @@
             const btn = document.getElementById('btnCloseEscrow');
             btn.disabled = true;
             btn.innerText = 'Cerrando escrow...';
-            fetch('/api/close-escrow-and-reset', { method: 'POST' })
+            
+            const op = document.getElementById('userName').innerText || 'Operador';
+            
+            fetch('/api/close-escrow-and-reset', { 
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: op })
+            })
                 .then(r => r.json()).then(data => {
                     if (data.status === 'OK') {
-                        showToast('✅ Escrow cerrado. Listo para nuevo conteo.');
+                        showToast('✅ Escrow cerrado. Ticket impreso.');
                     } else {
                         showToast('❌ Error: ' + data.message);
                     }
@@ -1114,17 +1121,30 @@
         }
 
         function confirmDeposit() {
-            // Disable button
-            document.getElementById('btnConfirmDeposit').disabled = true;
+            const btn = document.getElementById('btnConfirmDeposit');
+            btn.disabled = true;
+            btn.innerText = 'Confirmando...';
             
-            // For now, this just advances to egresoPage. 
-            // TODO: Here we should call the ESP32 endpoint to drop bills into the bag/cassette 
-            // e.g. judasAction('solenoids', 'open') and then close them.
-            showToast('⏳ Procesando depósito...');
-            setTimeout(() => {
-                showPage('egresoPage');
-                document.getElementById('btnConfirmDeposit').disabled = false;
-            }, 1000); // Simulated delay
+            const op = document.getElementById('userName').innerText || 'Operador';
+            
+            fetch('/api/confirm-deposit', { 
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: op })
+            })
+                .then(r => r.json()).then(data => {
+                    if (data.status === 'OK') {
+                        showToast('✅ Depósito confirmado. Ticket impreso.');
+                        showPage('egresoPage'); // Advance flow
+                    } else {
+                        showToast('❌ Error: ' + data.message);
+                    }
+                })
+                .catch(e => showToast('❌ Error: ' + e.message))
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerText = 'CONFIRMAR DEPÓSITO';
+                });
         }
 
         function cancelDeposit() {
@@ -1133,10 +1153,13 @@
             btn.disabled = true;
             btn.innerText = 'Devolviendo billetes...';
             
-            fetch('/api/close-escrow-and-reset', { method: 'POST' }) // Right now this resets and closes escrow. It should strictly open it.
+            fetch('/api/cancel-deposit', { method: 'POST' })
                 .then(r => r.json()).then(data => {
-                    judasAction('escrow', 'open'); // Ensure it opens so user can take money
-                    showToast('✅ Operación cancelada. Retire los billetes.');
+                    if (data.status === 'OK') {
+                        showToast('✅ Operación cancelada. Retire los billetes.');
+                    } else {
+                        showToast('❌ Error: ' + data.message);
+                    }
                 })
                 .catch(e => showToast('❌ Error: ' + e.message))
                 .finally(() => {

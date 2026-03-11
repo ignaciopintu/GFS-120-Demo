@@ -205,6 +205,56 @@ app.post('/api/begin-count', async (req, res) => {
     }
 });
 
+// ─── Transaction Helper ──────────────────────────────────────
+/**
+ * Processes a completed transaction: saves to DB and prints the ticket.
+ */
+async function processTransaction(finalState, operatorUser, transactionType) {
+    try {
+        const amountStr = String(finalState.totalImporte).replace(/\./g, '').replace(/,/g, '.');
+        const amount = parseFloat(amountStr) || 0;
+
+        if (amount > 0) {
+            console.log(`[TICKET] Processing ${transactionType} transaction for $${amount}...`);
+            
+            // 1. Save to Excel DB
+            try {
+                const denominations = finalState.detalles.map(d => ({ den: parseInt(d.den), cant: d.cant })).filter(d => d.cant > 0);
+                await db.appendTransaction({
+                    type: transactionType,
+                    user: operatorUser,
+                    amount: amount,
+                    totalPieces: finalState.totalPiezasCount,
+                    denominations: denominations,
+                    notes: `Operación GFS-120: ${transactionType}`
+                });
+            } catch (dbErr) {
+                console.error('[DB] Failed to save transaction to Excel:', dbErr.message);
+            }
+
+            // 2. Print Ticket
+            const payload = {
+                amount: amount,
+                currency: "$",
+                transaction_id: `${transactionType.substring(0,3)}-${Date.now()}`,
+                machine_id: "GFS-120",
+                user: operatorUser,
+                timestamp: new Date().toISOString()
+            };
+
+            printDepositTicket(payload).then(() => {
+                console.log(`[TICKET] ${transactionType} ticket printed successfully.`);
+            }).catch(err => {
+                console.error(`[TICKET] Failed to print ${transactionType} ticket:`, err.message);
+            });
+        } else {
+            console.log('[TICKET] Skipping ticket printing (Amount is 0).');
+        }
+    } catch (err) {
+        console.error('[TICKET] Error formulating ticket logic:', err.message);
+    }
+}
+
 /** POST /api/stop — End counting session */
 app.post('/api/stop', async (req, res) => {
     logReq('STOP SESSION');
@@ -234,50 +284,7 @@ app.post('/api/stop', async (req, res) => {
     console.log('[STOP] Session ended. Machine cleared, software counters retained.');
 
     // 2. Automatically print the deposit ticket
-    try {
-        // Remove formatted strings (e.g. from 12.000 to 12000)
-        const amountStr = String(finalState.totalImporte).replace(/\./g, '').replace(/,/g, '.');
-        const amount = parseFloat(amountStr) || 0;
-
-        if (amount > 0) {
-            console.log(`[TICKET] Sending deposit ticket for ${amount}...`);
-            
-            // 2.a Save to Excel DB
-            try {
-                const denominations = finalState.detalles.map(d => ({ den: parseInt(d.den), cant: d.cant })).filter(d => d.cant > 0);
-                await db.appendTransaction({
-                    type: 'DEPOSITO',
-                    user: operatorUser,
-                    amount: amount,
-                    totalPieces: finalState.totalPiezasCount,
-                    denominations: denominations,
-                    notes: 'Depósito GFS'
-                });
-            } catch (dbErr) {
-                console.error('[DB] Failed to save deposit to Excel:', dbErr.message);
-            }
-
-            const payload = {
-                amount: amount,
-                currency: "$",
-                transaction_id: `DEP-${Date.now()}`,
-                machine_id: "GFS-120",
-                user: operatorUser,
-                timestamp: new Date().toISOString()
-            };
-
-            // Print receipt asynchronously internally
-            printDepositTicket(payload).then(() => {
-                console.log('[TICKET] Deposit ticket printed successfully via direct serial.');
-            }).catch(err => {
-                console.error('[TICKET] Failed to print deposit ticket:', err.message);
-            });
-        } else {
-            console.log('[TICKET] Skipping ticket printing (Amount is 0).');
-        }
-    } catch (err) {
-        console.error('[TICKET] Error formulating ticket logic:', err.message);
-    }
+    processTransaction(finalState, operatorUser, 'EMERGENCIA');
 
     // 3. Respond to the frontend
     res.json({ status: 'OK', message: 'Conteo finalizado' });
@@ -382,12 +389,19 @@ app.get('/api/status', (req, res) => {
     res.json(machine.getApiState(serialConnected));
 });
 
-/** POST /api/close-escrow-and-reset — Close escrow after bill retrieval, prepare for new count */
+/** POST /api/close-escrow-and-reset — Close escrow after CONTEO retrieval, save/print ticket, prepare for new count */
 app.post('/api/close-escrow-and-reset', async (req, res) => {
-    logReq('CLOSE ESCROW & RESET');
+    logReq('CLOSE ESCROW & RESET (CONTEO FINISHED)');
+    const operatorUser = req.body.user || 'Operador';
+
+    const serialConnected = isSimulation ? true : protocol.getStatus().connected;
+    const finalState = machine.getApiState(serialConnected);
+
+    // 1. Process Transaction (Save DB & Print Ticket)
+    processTransaction(finalState, operatorUser, 'CONTEO');
 
     try {
-        // Close escrow via Judas ESP32
+        // 2. Close escrow via Judas ESP32
         console.log('[ESCROW] Closing escrow...');
         await judas.closeEscrow();
         machine.escrowAutoOpened = false;
@@ -396,7 +410,7 @@ app.post('/api/close-escrow-and-reset', async (req, res) => {
         console.error('[ESCROW] ❌ Failed to close escrow:', err.message);
     }
 
-    // Reset machine state for a new counting session
+    // 3. Reset machine state for a new counting session
     machine.resetCounters();
     machine.stopSession();
 
@@ -405,7 +419,67 @@ app.post('/api/close-escrow-and-reset', async (req, res) => {
     }
 
     machine.uiStateText = 'Listo para nuevo conteo';
-    res.json({ status: 'OK', message: 'Escrow cerrado. Listo para nuevo conteo.' });
+    res.json({ status: 'OK', message: 'Mecánica reseteada. Ticket impreso.' });
+});
+
+/** POST /api/confirm-deposit — Finish deposit cycle, prepare cassette, reset GFS */
+app.post('/api/confirm-deposit', async (req, res) => {
+    logReq('CONFIRM DEPOSIT');
+    const operatorUser = req.body.user || 'Operador';
+
+    const serialConnected = isSimulation ? true : protocol.getStatus().connected;
+    const finalState = machine.getApiState(serialConnected);
+
+    // 1. Process Transaction (Save DB & Print Ticket)
+    processTransaction(finalState, operatorUser, 'DEPOSITO');
+
+    try {
+        // 2. Open Solenoids to drop bills into the cassette
+        console.log('[JUDAS] Opening solenoids for deposit...');
+        await judas._post('/solenoids/open');
+        // Wait 2 secs for mechanics
+        await sleep(2000);
+        await judas._post('/solenoids/close');
+        console.log('[JUDAS] ✅ Solenoids cycled successfully');
+    } catch (err) {
+        console.error('[JUDAS] ❌ Failed to cycle solenoids:', err.message);
+    }
+
+    // 3. Reset machine state for a new counting session
+    machine.resetCounters();
+    machine.stopSession();
+
+    if (!isSimulation) {
+        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+    }
+
+    machine.uiStateText = 'Listo para nuevo depósito';
+    res.json({ status: 'OK', message: 'Depósito confirmado. Ticket impreso.' });
+});
+
+/** POST /api/cancel-deposit — Abort deposit, return bills to user without saving */
+app.post('/api/cancel-deposit', async (req, res) => {
+    logReq('CANCEL DEPOSIT');
+
+    try {
+        console.log('[ESCROW] Opening escrow to return bills...');
+        await judas.openEscrow();
+        machine.escrowAutoOpened = true;
+        console.log('[ESCROW] ✅ Escrow opened for return');
+    } catch (err) {
+        console.error('[ESCROW] ❌ Failed to open escrow:', err.message);
+    }
+
+    // Reset machine state
+    machine.resetCounters();
+    machine.stopSession();
+
+    if (!isSimulation) {
+        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+    }
+
+    machine.uiStateText = 'Operación cancelada';
+    res.json({ status: 'OK', message: 'Operación cancelada. Retire los billetes.' });
 });
 
 /** GET /api/debug-packet — Raw debug info */
