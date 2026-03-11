@@ -14,6 +14,7 @@ const config = require('./config');
 const { GFS120Protocol, CMD } = require('./gfs120Protocol');
 const { GFS120StateMachine } = require('./gfs120StateMachine');
 const { printTicket, printDepositTicket, setPrinterConfig } = require('./printer');
+const db = require('./utils/db');
 
 // Initialize Printer Settings
 setPrinterConfig(config.printer);
@@ -240,6 +241,22 @@ app.post('/api/stop', async (req, res) => {
 
         if (amount > 0) {
             console.log(`[TICKET] Sending deposit ticket for ${amount}...`);
+            
+            // 2.a Save to Excel DB
+            try {
+                const denominations = finalState.detalles.map(d => ({ den: parseInt(d.den), cant: d.cant })).filter(d => d.cant > 0);
+                await db.appendTransaction({
+                    type: 'DEPOSITO',
+                    user: operatorUser,
+                    amount: amount,
+                    totalPieces: finalState.totalPiezasCount,
+                    denominations: denominations,
+                    notes: 'Depósito GFS'
+                });
+            } catch (dbErr) {
+                console.error('[DB] Failed to save deposit to Excel:', dbErr.message);
+            }
+
             const payload = {
                 amount: amount,
                 currency: "$",
@@ -264,6 +281,65 @@ app.post('/api/stop', async (req, res) => {
 
     // 3. Respond to the frontend
     res.json({ status: 'OK', message: 'Conteo finalizado' });
+});
+
+/** POST /api/collection — Withdraw money */
+app.post('/api/collection', async (req, res) => {
+    logReq('COLLECTION');
+    const operatorUser = req.body.user || 'Operador';
+    const amount = parseFloat(req.body.amount) || 0;
+    
+    try {
+        const result = await db.appendTransaction({
+            type: 'COLECTA',
+            user: operatorUser,
+            amount: amount,
+            notes: req.body.notes || 'Retiro de caudales'
+        });
+        res.json({ status: 'OK', message: 'Colecta registrada', balance: result.balance });
+    } catch (e) {
+        res.json({ status: 'ERROR', message: e.message });
+    }
+});
+
+/** POST /api/shift-close — End of shift */
+app.post('/api/shift-close', async (req, res) => {
+    logReq('SHIFT CLOSE');
+    const operatorUser = req.body.user || 'Operador';
+    
+    try {
+        const currentBalance = await db.getCurrentBalance();
+        const result = await db.appendTransaction({
+            type: 'CIERRE_TURNO',
+            user: operatorUser,
+            amount: currentBalance,  // Informational only, doesn't add/subtract
+            notes: req.body.notes || 'Cierre de turno'
+        });
+        res.json({ status: 'OK', message: 'Cierre de turno registrado', balance: result.balance });
+    } catch (e) {
+        res.json({ status: 'ERROR', message: e.message });
+    }
+});
+
+/** GET /api/history — Get transaction history */
+app.get('/api/history', async (req, res) => {
+    try {
+        const limit = parseInt(req.query.limit) || 100;
+        const history = await db.getHistory(limit);
+        res.json(history);
+    } catch (e) {
+        res.json({ status: 'ERROR', message: e.message });
+    }
+});
+
+/** GET /api/inventory — Get current physical pieces and balance */
+app.get('/api/inventory', async (req, res) => {
+    try {
+        const inventory = await db.getInventory();
+        res.json(inventory);
+    } catch (e) {
+        res.json({ status: 'ERROR', message: e.message });
+    }
 });
 
 /** POST /api/reset — Full machine reset */
@@ -378,6 +454,15 @@ app.post('/deposit', async (req, res) => {
 const { JudasController } = require('./judasController');
 const judas = new JudasController(config.judas);
 judas.startPolling();
+
+// Listen to important hardware events from JudasController
+judas.on('event', (evt, state) => {
+    console.log(`[SERVER-JUDAS] Hardware Event: ${evt}`);
+    if (evt === 'JAM_DETECTED' || evt === 'FEED_FAIL') {
+        // Here we could automatically stop the GFS120 if needed
+        console.warn(`[SERVER-JUDAS] Critical Judas error, monitoring...`);
+    }
+});
 
 /**
  * Judas ESP32 Control Endpoints

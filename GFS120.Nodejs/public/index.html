@@ -4,15 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Judas Interface - Premium Remote</title>
+    <title>Judas Interface - Retail Control Panel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-deep: #0a0b10;
-            --glass-bg: rgba(255, 255, 255, 0.05);
-            --glass-border: rgba(255, 255, 255, 0.1);
+            --bg-deep: #0f172a; /* Slate 900 */
+            --glass-bg: #1e293b; /* Slate 800 */
+            --glass-border: #334155; /* Slate 700 */
             --accent-blue: #3b82f6;
             --accent-green: #10b981;
             --accent-red: #ef4444;
@@ -29,11 +29,8 @@
 
         body {
             background-color: var(--bg-deep);
-            background-image:
-                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
-                radial-gradient(at 100% 100%, rgba(67, 41, 172, 0.15) 0px, transparent 50%);
             color: var(--text-main);
-            font-family: 'Outfit', sans-serif;
+            font-family: 'Inter', sans-serif;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -42,43 +39,22 @@
         }
 
         .glass-card {
-            background: var(--glass-bg);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            background: var(--glass-bg); /* Solid color instead of expensive blur/transparent */
             border: 1px solid var(--glass-border);
-            border-radius: 24px;
+            border-radius: 12px; /* Sharper corners for a serious look */
             padding: 40px;
             width: 100%;
             max-width: 650px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5); /* Flat subtle shadow */
             margin-bottom: 24px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .glass-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
-            transition: 0.5s;
-        }
-
-        .glass-card:hover::before {
-            left: 100%;
         }
 
         h1 {
-            font-size: 2.2em;
+            font-size: 1.8em;
             font-weight: 700;
             margin-bottom: 8px;
-            background: linear-gradient(to right, #fff, #94a3b8);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
+            color: var(--text-main); /* Removed gradient */
+            letter-spacing: -0.025em;
         }
 
         h2 {
@@ -93,118 +69,89 @@
             margin-bottom: 24px;
         }
 
-        /* Inputs */
         input {
             width: 100%;
-            padding: 16px;
+            padding: 14px;
             margin: 12px 0;
-            background: rgba(0, 0, 0, 0.2);
+            background: #0f172a; /* Slate 900 */
             border: 1px solid var(--glass-border);
-            border-radius: 12px;
+            border-radius: 6px;
             color: #fff;
             font-size: 1em;
+            font-family: inherit;
             outline: none;
-            transition: border-color 0.3s, box-shadow 0.3s;
+            transition: border-color 0.2s;
         }
 
         input:focus {
             border-color: var(--accent-blue);
-            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
         }
 
         /* Buttons */
         button {
             border: none;
-            padding: 16px 24px;
+            padding: 14px 24px;
             color: white;
-            border-radius: 12px;
-            font-size: 1.1em;
+            border-radius: 6px;
+            font-size: 1em;
             font-weight: 600;
             cursor: pointer;
             width: 100%;
             margin-top: 12px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: background-color 0.2s;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
-        }
-
-        button:active {
-            transform: scale(0.98);
+            gap: 8px;
+            font-family: inherit;
         }
 
         button:disabled {
-            opacity: 0.4;
+            opacity: 0.5;
             cursor: not-allowed;
-            filter: grayscale(1);
         }
 
-        .btn-primary {
-            background: var(--accent-blue);
-            box-shadow: 0 4px 14px 0 rgba(59, 130, 246, 0.39);
-        }
+        .btn-primary { background: var(--accent-blue); }
+        .btn-primary:hover { background: #2563eb; }
 
-        .btn-primary:hover {
-            background: #2563eb;
-            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45);
-        }
+        .btn-success { background: var(--accent-green); }
+        .btn-success:hover { background: #059669; }
 
-        .btn-success {
-            background: var(--accent-green);
-            box-shadow: 0 4px 14px 0 rgba(16, 185, 129, 0.39);
-        }
+        .btn-danger { background: var(--accent-red); }
+        .btn-danger:hover { background: #dc2626; }
 
-        .btn-success:hover {
-            background: #059669;
-        }
+        .btn-secondary { background: #334155; border: 1px solid #475569; }
+        .btn-secondary:hover { background: #475569; }
 
-        .btn-danger {
-            background: var(--accent-red);
-            box-shadow: 0 4px 14px 0 rgba(239, 68, 68, 0.39);
-        }
+        .btn-warning { background: var(--accent-orange); }
 
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.05);
+        .total-container {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 24px;
+            margin: 20px 0;
             border: 1px solid var(--glass-border);
         }
 
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .btn-warning {
-            background: var(--accent-orange);
-            box-shadow: 0 4px 14px 0 rgba(245, 158, 11, 0.39);
-        }
-
-        /* Displays */
-        .total-container {
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 20px;
-            padding: 30px;
-            margin: 24px 0;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
         .total-label {
-            font-size: 0.8em;
+            font-size: 0.75em;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--accent-blue);
-            margin-bottom: 8px;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
             font-weight: 600;
         }
 
         .total-value {
-            font-size: 3.5em;
+            font-size: 2.5em;
             font-weight: 700;
             color: #fff;
             margin-bottom: 4px;
+            letter-spacing: -0.05em;
         }
 
         .piezas-value {
-            font-size: 1.1em;
+            font-size: 0.9em;
             color: var(--text-dim);
         }
 
@@ -212,13 +159,12 @@
         .status-badge {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            padding: 8px 16px;
-            border-radius: 100px;
-            font-size: 0.9em;
-            font-weight: 600;
-            margin-bottom: 16px;
-            background: rgba(255, 255, 255, 0.05);
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85em;
+            font-weight: 500;
+            background: var(--glass-bg);
             border: 1px solid var(--glass-border);
         }
 
@@ -231,7 +177,6 @@
 
         .status-online .status-dot {
             background: var(--accent-green);
-            box-shadow: 0 0 10px var(--accent-green);
         }
 
         .status-offline .status-dot {
@@ -242,17 +187,18 @@
         .detail-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 16px;
-            margin: 24px 0;
+            gap: 12px;
+            margin: 20px 0;
         }
 
         .detail-row {
-            background: rgba(255, 255, 255, 0.02);
-            padding: 12px 16px;
-            border-radius: 12px;
+            background: #0f172a;
+            padding: 10px 14px;
+            border-radius: 6px;
             display: flex;
             justify-content: space-between;
-            border: 1px solid rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            font-size: 0.9em;
         }
 
         .detail-den {
@@ -262,12 +208,12 @@
 
         /* Menu Items */
         .menu-item {
-            background: rgba(255, 255, 255, 0.03);
+            background: #0f172a;
             border: 1px solid var(--glass-border);
-            border-radius: 20px;
-            padding: 30px;
+            border-radius: 8px;
+            padding: 24px;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: border-color 0.2s, background-color 0.2s;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -275,15 +221,13 @@
         }
 
         .menu-item:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: var(--accent-blue);
-            transform: translateY(-5px);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            background: #1e293b;
+            border-color: var(--text-dim);
         }
 
         .menu-icon {
-            font-size: 2.5em;
-            margin-bottom: 8px;
+            font-size: 2em;
+            margin-bottom: 4px;
         }
 
         /* Judas Mechanics Section */
@@ -341,185 +285,215 @@
             }
         }
 
-        /* API Test Page */
+        /* API Test Page - Retail Industrial Design */
         .api-group {
-            margin-bottom: 24px;
+            margin-bottom: 20px;
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid var(--glass-border);
         }
 
         .api-group-title {
             font-size: 0.75em;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--accent-blue);
+            letter-spacing: 1px;
+            color: var(--text-dim);
             font-weight: 600;
             margin-bottom: 12px;
             padding-bottom: 8px;
-            border-bottom: 1px solid rgba(59, 130, 246, 0.15);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
 
         .api-btn-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px;
         }
 
         .api-btn {
-            font-size: 0.8em !important;
-            padding: 12px 16px !important;
+            font-size: 0.85em !important;
+            padding: 10px 14px !important;
             margin-top: 0 !important;
-            border-radius: 10px !important;
-            position: relative;
-            overflow: hidden;
+            border-radius: 6px !important;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+
+        .api-btn:hover {
+            background: #334155;
+            border-color: #475569;
+        }
+
+        .api-btn:active {
+            transform: scale(0.98);
         }
 
         .api-btn .method-tag {
-            font-size: 0.7em;
+            font-size: 0.6em;
             padding: 2px 6px;
             border-radius: 4px;
             font-weight: 700;
             letter-spacing: 0.5px;
         }
 
-        .method-get {
-            background: rgba(16, 185, 129, 0.2);
-            color: var(--accent-green);
+        .method-get { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .method-post { background: rgba(59, 130, 246, 0.15); color: var(--accent-blue); border: 1px solid rgba(59, 130, 246, 0.2); }
+
+        .api-btn span:not(.method-tag) {
+            font-weight: 500;
+            letter-spacing: 0;
+            color: var(--text-main);
         }
 
-        .method-post {
-            background: rgba(59, 130, 246, 0.2);
-            color: var(--accent-blue);
+        /* Terminal Window Style */
+        .api-response-window {
+            background: #0f172a;
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .api-response-header {
+            background: #1e293b;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .mac-dots {
+            display: flex;
+            gap: 8px;
+        }
+
+        .response-title {
+            font-size: 0.75em;
+            color: var(--text-dim);
+            font-family: inherit;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 1px;
         }
 
         .api-response-box {
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 16px;
             padding: 20px;
-            margin-top: 20px;
             position: relative;
-            min-height: 150px;
+            min-height: 200px;
             max-height: 400px;
             overflow-y: auto;
-        }
-
-        .api-response-box::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        .api-response-box::-webkit-scrollbar-track {
-            background: transparent;
-        }
-
-        .api-response-box::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 3px;
-        }
-
-        .response-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-
-        .response-header span {
-            font-size: 0.75em;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            color: var(--text-dim);
+            background: #0f172a;
         }
 
         .response-meta {
             display: flex;
             gap: 12px;
             align-items: center;
-            font-size: 0.75em;
+            font-size: 0.8em;
+            background: #1e293b;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            border: 1px solid var(--glass-border);
         }
 
         .response-status {
-            padding: 3px 10px;
-            border-radius: 100px;
+            padding: 2px 8px;
+            border-radius: 4px;
             font-weight: 600;
         }
 
-        .response-status.ok {
-            background: rgba(16, 185, 129, 0.15);
-            color: var(--accent-green);
-        }
+        .response-status.ok { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
+        .response-status.error { background: rgba(239, 68, 68, 0.15); color: var(--accent-red); }
 
-        .response-status.error {
-            background: rgba(239, 68, 68, 0.15);
-            color: var(--accent-red);
-        }
-
-        .response-time {
-            color: var(--text-dim);
-        }
+        .response-time { color: var(--text-dim); font-family: monospace; }
 
         .json-viewer {
-            font-family: 'Courier New', monospace;
-            font-size: 0.85em;
-            line-height: 1.6;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.7;
             white-space: pre-wrap;
             word-break: break-all;
             color: #e2e8f0;
+            animation: fadeIn 0.4s ease-out;
         }
 
-        .json-key { color: #93c5fd; }
+        .json-key { color: #7dd3fc; font-weight: 600; }
         .json-string { color: #86efac; }
-        .json-number { color: #fbbf24; }
-        .json-bool { color: #c084fc; }
-        .json-null { color: #94a3b8; }
+        .json-number { color: #fdf6e3; }
+        .json-bool { color: #f472b6; font-style: italic; }
+        .json-null { color: #64748b; font-style: italic; }
 
+        /* Static Log */
         .api-log {
             margin-top: 16px;
             max-height: 180px;
             overflow-y: auto;
-            font-size: 0.75em;
+            font-size: 0.8em;
             font-family: 'Courier New', monospace;
-            color: var(--text-dim);
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 10px;
+            background: #0f172a;
+            border-radius: 8px;
             padding: 12px;
-        }
-
-        .api-log::-webkit-scrollbar {
-            width: 4px;
-        }
-
-        .api-log::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 2px;
+            border: 1px solid var(--glass-border);
         }
 
         .log-entry {
-            padding: 3px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            padding: 4px 6px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            gap: 8px;
         }
 
         .log-ok { color: var(--accent-green); }
         .log-err { color: var(--accent-red); }
-        .log-time { color: #64748b; }
+        .log-time { color: var(--text-dim); }
+        
+        /* Modest Toggles */
+        .controls-header {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+            background: #0f172a;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--glass-border);
+        }
 
         .auto-poll-toggle {
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 10px 16px;
-            border-radius: 10px;
-            background: rgba(0, 0, 0, 0.2);
+            justify-content: space-between;
+            gap: 16px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            background: #1e293b;
             font-size: 0.85em;
-            margin-bottom: 16px;
+            flex: 1;
+            border: 1px solid var(--glass-border);
         }
 
         .toggle-switch {
             position: relative;
-            width: 44px;
-            height: 24px;
+            width: 50px;
+            height: 28px;
             background: rgba(255, 255, 255, 0.1);
             border-radius: 100px;
             cursor: pointer;
-            transition: background 0.3s;
+            transition: background 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
         }
 
         .toggle-switch.active {
@@ -529,17 +503,17 @@
         .toggle-switch::after {
             content: '';
             position: absolute;
-            top: 3px;
-            left: 3px;
-            width: 18px;
-            height: 18px;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
             background: white;
             border-radius: 50%;
-            transition: transform 0.3s;
+            transition: transform 0.2s;
         }
 
         .toggle-switch.active::after {
-            transform: translateX(20px);
+            transform: translateX(22px);
         }
 
         /* Toast */
@@ -718,113 +692,141 @@
 
     <!-- API TEST PAGE -->
     <div id="apiTestPage" class="page">
-        <div class="glass-card" style="max-width: 750px;">
-            <h1>🔌 Test API — ESP32 Judas</h1>
-            <p>Prueba cada endpoint individualmente. Las respuestas se muestran en tiempo real.</p>
-
-            <!-- Connection Indicator -->
-            <div style="display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;">
-                <div class="status-badge" id="apiTestBadge">
+        <div class="glass-card" style="max-width: 850px; padding: 48px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
+                <div>
+                    <h1 style="font-size: 2.5em; margin-bottom: 4px;">⚡ Test API</h1>
+                    <p style="margin-bottom: 0;">Diagnóstico y control directo del hardware</p>
+                </div>
+                <div class="status-badge" id="apiTestBadge" style="margin: 0; background: rgba(0,0,0,0.3); border-color: rgba(255,255,255,0.08);">
                     <div class="status-dot"></div>
                     <span id="apiTestConnText">ESP32: Consultando...</span>
                 </div>
-                <span id="apiTestBaseUrl" style="font-size: 0.75em; color: var(--text-dim); font-family: monospace;"></span>
             </div>
 
-            <!-- Mode & Auto-Poll Toggles -->
-            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
-                <div class="auto-poll-toggle" style="margin-bottom: 0; flex: 1;">
+            <div class="controls-header">
+                <div class="auto-poll-toggle">
+                    <span>Modo de Conexión:<br><strong id="apiModeLabel" style="color: var(--accent-blue);">PROXY</strong></span>
                     <div class="toggle-switch" id="apiModeToggle" onclick="toggleApiMode()"></div>
-                    <span>Modo: <strong id="apiModeLabel">PROXY</strong></span>
                 </div>
-                <div class="auto-poll-toggle" style="margin-bottom: 0; flex: 1;">
+                <div class="auto-poll-toggle">
+                    <span>Auto-Polling (1s):<br><strong id="apiPollLabel" style="color: var(--text-dim);">OFF</strong></span>
                     <div class="toggle-switch" id="apiAutoToggle" onclick="toggleApiAutoPoll()"></div>
-                    <span>Auto-Poll (<span id="apiPollLabel">OFF</span>)</span>
                 </div>
-            </div>
-            <div style="font-size: 0.72em; color: var(--text-dim); margin-bottom: 20px; padding: 8px 12px; background: rgba(0,0,0,0.15); border-radius: 8px;">
-                <strong>PROXY:</strong> Browser → Node.js (<code>/api/judas/*</code>) → ESP32 &nbsp;|&nbsp;
-                <strong>DIRECTO:</strong> Browser → ESP32 (<code id="apiDirectUrl">192.168.4.1/api/*</code>)
-            </div>
-
-            <!-- STATUS -->
-            <div class="api-group">
-                <div class="api-group-title">📡 Estado</div>
-                <div class="api-btn-grid">
-                    <button class="api-btn btn-secondary" style="grid-column: 1 / -1;" onclick="apiTest('GET', 'status')">
-                        <span class="method-tag method-get">GET</span> /api/status
-                    </button>
+                <div style="width: 100%; font-size: 0.75em; color: var(--text-dim); text-align: center; margin-top: 8px;">
+                    <span id="apiTestBaseUrl" style="font-family: monospace; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 6px;"></span>
                 </div>
             </div>
 
-            <!-- DEPOSIT -->
-            <div class="api-group">
-                <div class="api-group-title">💵 Depósito</div>
-                <div class="api-btn-grid">
-                    <button class="api-btn btn-success" onclick="apiTest('POST', 'deposit/start')">
-                        <span class="method-tag method-post">POST</span> deposit/start
-                    </button>
-                    <button class="api-btn btn-danger" onclick="apiTest('POST', 'deposit/stop')">
-                        <span class="method-tag method-post">POST</span> deposit/stop
-                    </button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                <div>
+                    <!-- STATUS -->
+                    <div class="api-group">
+                        <div class="api-group-title">📡 Estado Global</div>
+                        <div class="api-btn-grid" style="grid-template-columns: 1fr;">
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'status')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>/api/status</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- DEPOSIT -->
+                    <div class="api-group">
+                        <div class="api-group-title">💵 Control Depósito</div>
+                        <div class="api-btn-grid">
+                            <button class="api-btn btn-success" onclick="apiTest('POST', 'deposit/start')">
+                                <span class="method-tag method-post">POST</span>
+                                <span>deposit/start</span>
+                            </button>
+                            <button class="api-btn btn-danger" onclick="apiTest('POST', 'deposit/stop')">
+                                <span class="method-tag method-post">POST</span>
+                                <span>deposit/stop</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ESCROW -->
+                    <div class="api-group">
+                        <div class="api-group-title">🚪 Escrow (Trampilla)</div>
+                        <div class="api-btn-grid">
+                            <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/open')">
+                                <span class="method-tag method-post">POST</span>
+                                <span>escrow/open</span>
+                            </button>
+                            <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/close')">
+                                <span class="method-tag method-post">POST</span>
+                                <span>escrow/close</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <!-- SOLENOIDS -->
+                    <div class="api-group">
+                        <div class="api-group-title">⚡ Solenoides (Global)</div>
+                        <div class="api-btn-grid">
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'solenoids/open')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>solenoids/open</span>
+                            </button>
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'solenoids/test')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>solenoids/test</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SOL3 -->
+                    <div class="api-group">
+                        <div class="api-group-title">⚡ Solenoide 3 (Z4/Retorno)</div>
+                        <div class="api-btn-grid">
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'sol3/open')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>sol3/open</span>
+                            </button>
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'sol3/close')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>sol3/close</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- EXTRA (Logs, etc) -->
+                    <div class="api-group">
+                        <div class="api-group-title">📋 Logs ESP32</div>
+                        <div class="api-btn-grid">
+                            <button class="api-btn btn-secondary" onclick="apiTest('GET', 'logs/latest')">
+                                <span class="method-tag method-get">GET</span>
+                                <span>logs/latest</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- ESCROW -->
-            <div class="api-group">
-                <div class="api-group-title">🚪 Escrow</div>
-                <div class="api-btn-grid">
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/open')">
-                        <span class="method-tag method-post">POST</span> escrow/open
-                    </button>
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'escrow/close')">
-                        <span class="method-tag method-post">POST</span> escrow/close
-                    </button>
+            <!-- Terminal Response Viewer -->
+            <div class="api-response-window">
+                <div class="api-response-header">
+                    <span class="response-title">Respuesta ESP32</span>
+                    <div></div>
                 </div>
-            </div>
-
-            <!-- SOLENOIDS -->
-            <div class="api-group">
-                <div class="api-group-title">⚡ Solenoides (Todos)</div>
-                <div class="api-btn-grid">
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'solenoids/open')">
-                        <span class="method-tag method-post">POST</span> solenoids/open
-                    </button>
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'solenoids/close')">
-                        <span class="method-tag method-post">POST</span> solenoids/close
-                    </button>
-                </div>
-            </div>
-
-            <!-- SOL3 -->
-            <div class="api-group">
-                <div class="api-group-title">⚡ Solenoide 3 (Individual)</div>
-                <div class="api-btn-grid">
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'sol3/open')">
-                        <span class="method-tag method-post">POST</span> sol3/open
-                    </button>
-                    <button class="api-btn btn-secondary" onclick="apiTest('POST', 'sol3/close')">
-                        <span class="method-tag method-post">POST</span> sol3/close
-                    </button>
-                </div>
-            </div>
-
-            <!-- Response Viewer -->
-            <div class="api-response-box">
-                <div class="response-header">
-                    <span>Última Respuesta</span>
-                    <div class="response-meta">
+                <div class="api-response-box">
+                    <div class="response-meta" id="apiResMeta" style="display: none;">
                         <span class="response-status" id="apiResStatus">—</span>
                         <span class="response-time" id="apiResTime">—</span>
                     </div>
+                    <div class="json-viewer" id="apiResBody"><span style="color:#64748b; font-style:italic;">Esperando solicitud... Selecciona un endpoint arriba.</span></div>
                 </div>
-                <div class="json-viewer" id="apiResBody">Hace click en un endpoint para probar...</div>
             </div>
 
-            <!-- Log -->
-            <div class="api-log" id="apiLog"></div>
+            <!-- Static Log -->
+            <div class="api-log" id="apiLog">
+                <div style="color: var(--text-dim); text-align: center; padding: 20px;">Historial de peticiones</div>
+            </div>
 
-            <button class="btn-secondary" onclick="showPage('menuPage')" style="margin-top: 24px;">← Volver al Menú</button>
+            <button class="btn-secondary" onclick="showPage('menuPage')" style="margin-top: 32px; font-size: 1em; padding: 14px 24px;">← Volver al Menú Principal</button>
         </div>
     </div>
 
@@ -898,6 +900,8 @@
             if (judasPollingInterval) { clearInterval(judasPollingInterval); judasPollingInterval = null; }
         }
 
+        let lastGridHTML = ''; // Cache to prevent layout thrashing
+
         // --- UPDATE LOGIC ---
         function updateMachineStatus() {
             fetch('/api/status').then(r => r.json()).then(data => {
@@ -952,27 +956,52 @@
                         html += `<div class="detail-row"><span class="detail-den">$${d.den}</span> <span>${d.cant} u.</span><span>$${d.imp.toLocaleString('es-AR')}</span></div>`;
                     }
                 });
-                document.getElementById('grid').innerHTML = html || '<div style="grid-column: 1/-1; opacity:0.5; padding:20px;">Sin billetes contados</div>';
+                const finalHTML = html || '<div style="grid-column: 1/-1; opacity:0.5; padding:20px;">Sin billetes contados</div>';
+                
+                // Only write to DOM if HTML changes (Performance boost)
+                if (finalHTML !== lastGridHTML) {
+                    document.getElementById('grid').innerHTML = finalHTML;
+                    lastGridHTML = finalHTML;
+                }
             });
         }
 
+        let lastJudasHTML = ''; // Sensors layout cache
         function updateJudasStatus() {
             fetch('/api/judas/status').then(r => r.json()).then(data => {
                 const badge = document.getElementById('judasBadge');
                 if (data.connected) {
+                    let stateText = 'Judas: Conectado';
                     badge.className = 'status-badge status-online';
-                    document.getElementById('judasText').innerText = 'Judas: Conectado';
+                    
+                    if (data.state === 'DEPOSITING') stateText = 'Judas: Depositando...';
+                    
+                    // Alertas visuales para errores físicos
+                    if (data.last_event === 'JAM_DETECTED' || data.last_event === 'FEED_FAIL') {
+                        badge.className = 'status-badge status-offline'; // Force red badge
+                        stateText = 'Judas: ALARMA (' + data.last_event + ')';
+                    }
+
+                    document.getElementById('judasText').innerText = stateText;
                 } else {
                     badge.className = 'status-badge status-offline';
                     document.getElementById('judasText').innerText = 'Judas: Desconectado';
                 }
 
-                // Update Sensors
-                ['entrance', 'z1', 'z2', 'z3', 'z4'].forEach(s => {
-                    const el = document.getElementById(`sensor-${s}`);
-                    if (data.sensors[s]) el.classList.add('sensor-active');
-                    else el.classList.remove('sensor-active');
-                });
+                // Update Sensors (Only mutate DOM classes if state mismatches dataset caching)
+                if (data.sensors) {
+                    ['entrance', 'z1', 'z2', 'z3', 'z4'].forEach(s => {
+                        const el = document.getElementById(`sensor-${s}`);
+                        if (el) {
+                            const currentHtmlActive = el.classList.contains('sensor-active');
+                            const dataActive = Boolean(data.sensors[s]);
+                            if (currentHtmlActive !== dataActive) {
+                                if (dataActive) el.classList.add('sensor-active');
+                                else el.classList.remove('sensor-active');
+                            }
+                        }
+                    });
+                }
             }).catch(e => {
                 document.getElementById('judasBadge').className = 'status-badge status-offline';
                 document.getElementById('judasText').innerText = 'Judas: Error API';
@@ -1075,11 +1104,17 @@
             const url = getApiUrl(shortPath);
             const displayPath = apiModeDirect ? (ESP32_DIRECT + '/' + shortPath) : url;
             const t0 = performance.now();
+            
+            const metaEl = document.getElementById('apiResMeta');
             const statusEl = document.getElementById('apiResStatus');
             const timeEl = document.getElementById('apiResTime');
             const bodyEl = document.getElementById('apiResBody');
 
-            bodyEl.innerHTML = `<span style="color: var(--text-dim)">Enviando ${method} ${displayPath}...</span>`;
+            metaEl.style.display = 'flex';
+            statusEl.innerText = 'ENVIANDO...';
+            statusEl.className = 'response-status';
+            timeEl.innerText = '';
+            bodyEl.innerHTML = `<span style="color: #64748b; font-style: italic;">Esperando respuesta de ${displayPath}...</span>`;
 
             try {
                 const opts = { method, headers: { 'Content-Type': 'application/json' } };
@@ -1104,7 +1139,7 @@
                 const hint = apiModeDirect
                     ? `¿El ESP32 está encendido y accesible?\nPosible bloqueo CORS si es request directo desde el browser.`
                     : `¿El servidor Node.js está corriendo?\n¿El Node.js puede alcanzar al ESP32?`;
-                bodyEl.innerHTML = `<span style="color: var(--accent-red)">${err.message}</span>\n\n<span style="color: var(--text-dim)">${hint}\nURL: ${url}</span>`;
+                bodyEl.innerHTML = `<span style="color: #f87171;">${err.message}</span>\n\n<span style="color: #64748b;">${hint}\nURL: ${url}</span>`;
 
                 addApiLog(method, displayPath, 'ERR', elapsed, false);
                 updateApiTestBadge(null);

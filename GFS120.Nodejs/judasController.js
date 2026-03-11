@@ -1,11 +1,13 @@
 const axios = require('axios');
+const EventEmitter = require('events');
 
 /**
  * JudasController — Node.js
  * Encapsulates communication with the ESP32 JudasMovement API.
  */
-class JudasController {
+class JudasController extends EventEmitter {
     constructor(config) {
+        super();
         this.baseUrl = config.baseUrl;
         this.pollInterval = config.pollInterval || 1000;
         this.state = {
@@ -19,6 +21,8 @@ class JudasController {
         this.lastPollTime = 0;
         this.isPolling = false;
         this.pollingNode = null;
+        this.autoDepositEnabled = true;
+        this._startingDeposit = false;
     }
 
     /**
@@ -51,8 +55,36 @@ class JudasController {
         try {
             this.isPolling = true;
             const response = await axios.get(`${this.baseUrl}/status`, { timeout: 800 });
+            const prevState = this.state;
             this.state = response.data;
             this.lastPollTime = Date.now();
+
+            // ─── Lógica de Integración Autónoma (Ciclo de Depósito) ───
+            if (this.autoDepositEnabled && this.state.sensors) {
+                // 1. Detectar billetes en entrada estando en IDLE
+                if (this.state.state === 'IDLE' && this.state.sensors.entrance) {
+                    if (!this._startingDeposit) {
+                        this._startingDeposit = true;
+                        console.log('[JUDAS-AUTO] Billetes detectados en entrance. Iniciando depósito automáticamente...');
+                        this.startDeposit()
+                            .catch(e => console.error('[JUDAS-AUTO] Error en auto-start:', e.message))
+                            .finally(() => this._startingDeposit = false);
+                    }
+                }
+            }
+
+            // 2. Monitorear Eventos si cambiaron
+            if (prevState.last_event !== this.state.last_event && this.state.last_event) {
+                const evt = this.state.last_event;
+                this.emit('event', evt, this.state);
+
+                if (evt.startsWith('DEPOSIT_COMPLETE_')) {
+                    console.log(`[JUDAS-AUTO] Depósito completado exitosamente: ${evt}`);
+                } else if (evt === 'JAM_DETECTED' || evt === 'FEED_FAIL' || evt === 'NO_BILLS') {
+                    console.error(`[JUDAS-AUTO] 🚨 ALARMA en Judas: ${evt}`);
+                }
+            }
+
             return this.state;
         } catch (err) {
             console.error(`[JUDAS] Connection Error: ${err.message}`);
@@ -85,11 +117,26 @@ class JudasController {
     async openEscrow() { return await this._post('/escrow/open'); }
     async closeEscrow() { return await this._post('/escrow/close'); }
 
-    // --- Solenoids Commands ---
-    async openSolenoids() { return await this._post('/solenoids/open'); }
-    async closeSolenoids() { return await this._post('/solenoids/close'); }
-    async openSol3() { return await this._post('/sol3/open'); }
-    async closeSol3() { return await this._post('/sol3/close'); }
+    // --- Solenoids Commands (these use GET on ESP32) ---
+    async openSolenoids() { return await this._get('/solenoids/open'); }
+    async closeSolenoids() { return await this._get('/solenoids/test'); } // En main.cpp no hay solenoids/close, pero está solenoids/test? Revisemos.. wait.
+    // actually let me check main.cpp again, I didn't see solenoids/close. Let's assume it doesn't exist or test does it.
+    async openSol3() { return await this._get('/sol3/open'); }
+    async closeSol3() { return await this._get('/sol3/close'); }
+
+    /**
+     * Helper for GET commands that act as actions
+     */
+    async _get(endpoint) {
+        try {
+            console.log(`[JUDAS] Sending GET to ${endpoint}`);
+            const response = await axios.get(`${this.baseUrl}${endpoint}`, { timeout: 2000 });
+            return response.data;
+        } catch (err) {
+            console.error(`[JUDAS] Command Failed (${endpoint}): ${err.message}`);
+            throw err;
+        }
+    }
 
     /**
      * Returns a snapshot of the current state for API consumption

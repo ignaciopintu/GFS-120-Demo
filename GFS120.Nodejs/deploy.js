@@ -4,13 +4,12 @@ const path = require('path');
 const fs = require('fs');
 
 const config = {
-    host: '192.168.88.156',
+    host: '192.168.88.143',
     port: 22,
     username: 'nacho',
     password: '123',
-    readyTimeout: 120000, // 2 minutes
-    tryKeyboard: true,
-    debug: (msg) => { } // Disable noisy debug
+    readyTimeout: 30000,
+    tryKeyboard: false
 };
 
 const remotePath = '/home/nacho/JudasInterface';
