@@ -636,10 +636,19 @@
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;" id="actionButtons">
-                <button class="btn-success" id="btnStart" onclick="startCount()">INICIAR CONTEO</button>
-                <button class="btn-danger" id="btnStop" onclick="stopCount()" style="display:none;">TERMINAR</button>
-                <button class="btn-warning" id="btnCloseEscrow" onclick="closeEscrowAndReset()" style="display:none;">CERRAR ESCROW & NUEVO CONTEO</button>
-                <button class="btn-secondary" onclick="showPage('menuPage'); stopPolling();">VOLVER</button>
+                <button class="btn-success" id="btnStartConteo" onclick="startOperation('conteo')">CONTEO SIMPLE</button>
+                <button class="btn-primary" id="btnStartDeposit" onclick="startOperation('deposito')">INICIAR DEPÓSITO</button>
+                
+                <button class="btn-danger" id="btnStop" onclick="stopOperation()" style="display:none; grid-column: span 2;">TERMINAR / STOP</button>
+                
+                <!-- Conteo finished -->
+                <button class="btn-warning" id="btnCloseEscrow" onclick="closeEscrowAndReset()" style="display:none; grid-column: span 2;">CERRAR ESCROW & NUEVO CONTEO</button>
+
+                <!-- Deposit finished -->
+                <button class="btn-success" id="btnConfirmDeposit" onclick="confirmDeposit()" style="display:none;">CONFIRMAR DEPÓSITO</button>
+                <button class="btn-danger" id="btnCancelDeposit" onclick="cancelDeposit()" style="display:none;">CANCELAR (DEVOLVER)</button>
+                
+                <button class="btn-secondary" id="btnVolver" onclick="showPage('menuPage'); stopPolling();" style="grid-column: span 2;">VOLVER</button>
             </div>
 
             <!-- JUDAS CONTROLS -->
@@ -911,30 +920,50 @@
                 document.getElementById('loteTotal').innerText = data.loteImporte;
                 document.getElementById('lotePiezas').innerText = data.lotePiezas;
 
-                const btnStart = document.getElementById('btnStart');
+                const btnStartConteo = document.getElementById('btnStartConteo');
+                const btnStartDeposit = document.getElementById('btnStartDeposit');
                 const btnStop = document.getElementById('btnStop');
                 const btnCloseEscrow = document.getElementById('btnCloseEscrow');
+                const btnConfirmDeposit = document.getElementById('btnConfirmDeposit');
+                const btnCancelDeposit = document.getElementById('btnCancelDeposit');
+                const btnVolver = document.getElementById('btnVolver');
                 const statusBadge = document.getElementById('statusBadge');
 
+                // Hide all action buttons by default
+                btnStartConteo.style.display = 'none';
+                btnStartDeposit.style.display = 'none';
+                btnStop.style.display = 'none';
+                btnCloseEscrow.style.display = 'none';
+                btnConfirmDeposit.style.display = 'none';
+                btnCancelDeposit.style.display = 'none';
+                btnVolver.style.display = 'block';
+
                 if (data.countingFinished) {
-                    // Counting finished — show close escrow button
-                    btnStart.style.display = 'none';
-                    btnStop.style.display = 'none';
-                    btnCloseEscrow.style.display = 'flex';
-                    statusBadge.style.background = 'rgba(16, 185, 129, 0.15)';
-                    statusBadge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-                } else if (data.counting) {
-                    // Counting in progress
-                    btnStart.style.display = 'none';
-                    btnStop.style.display = 'flex';
-                    btnCloseEscrow.style.display = 'none';
+                    if (data.sessionMode === 'conteo') {
+                        // Conteo finished — show close escrow button
+                        btnCloseEscrow.style.display = 'block';
+                        statusBadge.style.background = 'rgba(16, 185, 129, 0.15)'; // Green
+                        statusBadge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+                    } else if (data.sessionMode === 'deposito') {
+                        // Deposit finished — show confirm/cancel buttons
+                        btnConfirmDeposit.style.display = 'block';
+                        btnCancelDeposit.style.display = 'block';
+                        btnVolver.style.display = 'none'; // Force decision
+                        statusBadge.style.background = 'rgba(245, 158, 11, 0.15)'; // Yellow/Warning
+                        statusBadge.style.borderColor = 'rgba(245, 158, 11, 0.3)';
+                    }
+                } else if (data.counting || judasDepositActive) {
+                    // Counting or Deposit in progress
+                    btnStop.style.display = 'block';
+                    btnVolver.style.display = 'none';
                     statusBadge.style.background = 'rgba(59, 130, 246, 0.1)';
                     statusBadge.style.borderColor = 'rgba(59, 130, 246, 0.2)';
                 } else {
                     // Idle — ready to start
-                    btnStart.style.display = 'flex';
-                    btnStop.style.display = 'none';
-                    btnCloseEscrow.style.display = 'none';
+                    if (data.serialConectado) {
+                        btnStartConteo.style.display = 'block';
+                        btnStartDeposit.style.display = 'block';
+                    }
                     statusBadge.style.background = 'rgba(59, 130, 246, 0.1)';
                     statusBadge.style.borderColor = 'rgba(59, 130, 246, 0.2)';
                 }
@@ -943,11 +972,13 @@
                 if (data.serialConectado) {
                     badge.className = 'status-badge status-online';
                     document.getElementById('serialText').innerText = 'Máquina: Online';
-                    btnStart.disabled = false;
+                    btnStartConteo.disabled = false;
+                    btnStartDeposit.disabled = false;
                 } else {
                     badge.className = 'status-badge status-offline';
                     document.getElementById('serialText').innerText = 'Máquina: Offline';
-                    btnStart.disabled = true;
+                    btnStartConteo.disabled = true;
+                    btnStartDeposit.disabled = true;
                 }
 
                 let html = '';
@@ -988,6 +1019,13 @@
                     document.getElementById('judasText').innerText = 'Judas: Desconectado';
                 }
 
+                // Update deposit active flag based on Judas state (e.g., DEPOSITING, STARTING)
+                if (data.state && (data.state === 'DEPOSITING' || data.state === 'STARTING')) {
+                    judasDepositActive = true;
+                } else {
+                    judasDepositActive = false;
+                }
+
                 // Update Sensors (Only mutate DOM classes if state mismatches dataset caching)
                 if (data.sensors) {
                     ['entrance', 'z1', 'z2', 'z3', 'z4'].forEach(s => {
@@ -1009,30 +1047,78 @@
         }
 
         // --- ACTIONS ---
-        function startCount() {
-            const btn = document.getElementById('btnStart');
-            btn.disabled = true;
-            btn.innerText = 'Inicializando...';
-            fetch('/api/start', { method: 'POST' })
+        function resetStartButtons() {
+            const btnConteo = document.getElementById('btnStartConteo');
+            const btnDeposit = document.getElementById('btnStartDeposit');
+            btnConteo.disabled = false;
+            btnConteo.innerText = 'CONTEO SIMPLE';
+            btnDeposit.disabled = false;
+            btnDeposit.innerText = 'INICIAR DEPÓSITO';
+        }
+
+        function startOperation(mode) {
+            currentOperationMode = mode;
+            const btnConteo = document.getElementById('btnStartConteo');
+            const btnDeposit = document.getElementById('btnStartDeposit');
+            
+            btnConteo.disabled = true;
+            btnDeposit.disabled = true;
+
+            if (mode === 'deposito') {
+                btnDeposit.innerText = 'Iniciando Judas...';
+                // 1. Iniciar en Judas
+                fetch('/api/judas/deposit/start', { method: 'POST' })
+                    .then(r => r.json()).then(data => {
+                        if (data.status === 'OK') {
+                            showToast('✅ Ciclo de depósito en Judas iniciado');
+                            // 2. Iniciar GFS-120 para contar billetes
+                            return startGfs120Session();
+                        } else throw new Error(data.message || 'Error en Judas');
+                    })
+                    .catch(e => {
+                        showToast('❌ Error: ' + e.message);
+                        resetStartButtons();
+                    });
+            } else {
+                // Modo Conteo Simple
+                btnConteo.innerText = 'Iniciando GFS-120...';
+                startGfs120Session().catch(e => {
+                    showToast('❌ Error: ' + e.message);
+                    resetStartButtons();
+                });
+            }
+        }
+
+        function startGfs120Session() {
+            return fetch('/api/start', { method: 'POST' })
                 .then(r => r.json()).then(data => {
                     if (data.status !== 'OK') throw new Error(data.message);
                     return fetch('/api/begin-count', { method: 'POST' });
                 })
                 .then(r => r.json()).then(data => {
-                    if (data.status === 'OK') showToast('✅ Sesión iniciada');
-                    else showToast('❌ Error: ' + data.message);
-                })
-                .catch(e => showToast('❌ Error: ' + e.message))
-                .finally(() => { btn.disabled = false; btn.innerText = 'INICIAR'; });
+                    if (data.status === 'OK') {
+                        showToast('✅ Sesión iniciada');
+                        resetStartButtons();
+                    }
+                    else {
+                        throw new Error(data.message);
+                    }
+                });
         }
 
-        function stopCount() {
+        function stopOperation() {
+            // Cancelar en Judas por si estaba en depósito
+            judasAction('deposit', 'stop');
+
             const op = document.getElementById('userName').innerText || 'Operador';
             fetch('/api/stop', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ user: op })
-            }).then(() => showToast('⏹ Sesión cerrada / Ticket impreso'));
+            }).then(() => {
+                showToast('⏹ Operación detenida manualmente');
+                currentOperationMode = null;
+            });
         }
 
         function judasAction(component, action) {
@@ -1059,6 +1145,38 @@
                 .finally(() => {
                     btn.disabled = false;
                     btn.innerText = 'CERRAR ESCROW & NUEVO CONTEO';
+                });
+        }
+
+        function confirmDeposit() {
+            // Disable button
+            document.getElementById('btnConfirmDeposit').disabled = true;
+            
+            // For now, this just advances to egresoPage. 
+            // TODO: Here we should call the ESP32 endpoint to drop bills into the bag/cassette 
+            // e.g. judasAction('solenoids', 'open') and then close them.
+            showToast('⏳ Procesando depósito...');
+            setTimeout(() => {
+                showPage('egresoPage');
+                document.getElementById('btnConfirmDeposit').disabled = false;
+            }, 1000); // Simulated delay
+        }
+
+        function cancelDeposit() {
+            // Cancel means open escrow so user takes money back, and reset
+            const btn = document.getElementById('btnCancelDeposit');
+            btn.disabled = true;
+            btn.innerText = 'Devolviendo billetes...';
+            
+            fetch('/api/close-escrow-and-reset', { method: 'POST' }) // Right now this resets and closes escrow. It should strictly open it.
+                .then(r => r.json()).then(data => {
+                    judasAction('escrow', 'open'); // Ensure it opens so user can take money
+                    showToast('✅ Operación cancelada. Retire los billetes.');
+                })
+                .catch(e => showToast('❌ Error: ' + e.message))
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerText = 'CANCELAR (DEVOLVER)';
                 });
         }
 
