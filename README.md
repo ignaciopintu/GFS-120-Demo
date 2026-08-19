@@ -66,14 +66,25 @@ graph TD
 
 ## 🛠️ Instalación y Puesta en Marcha
 
+### Opción 1: Ejecución en 1 Clic (Recomendado para Clientes / Operadores)
+1. **Doble clic en `INICIAR_GFS120.bat`** (ubicado en la carpeta raíz).
+   - *Verifica si Node.js está instalado.*
+   - *Instala dependencias automáticamente si es la primera vez.*
+   - *Detecta automáticamente el puerto COM de la Glory GFS-120.*
+   - *Abre el navegador automáticamente en `http://localhost:8080`.*
+2. *(Opcional)* Doble clic en `CREAR_ACCESO_DIRECTO_ESCRITORIO.bat` para crear un icono de acceso directo en el escritorio.
+
+---
+
+### Opción 2: Ejecución Manual por Consola
 ```bash
 # 1. Ingresar a la carpeta del proyecto
 cd GFS120.Nodejs
 
-# 2. Instalar dependencias
+# 2. Instalar dependencias (solo primera vez)
 npm install
 
-# 3. Iniciar el servidor (detecta automáticamente el puerto COM de la Glory)
+# 3. Iniciar el servidor con detección automática de hardware
 node start_auto.js
 ```
 
