@@ -11,8 +11,8 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const config = require('./config');
-const { GFS120Protocol, CMD } = require('./gfs120Protocol');
-const { GFS120StateMachine } = require('./gfs120StateMachine');
+const { GFS120Protocol, CMD, buildBatchCommand } = require('./gfs120Protocol');
+const { GFS120StateMachine, DENOMS } = require('./gfs120StateMachine');
 const { printTicket, printDepositTicket, setPrinterConfig } = require('./printer');
 const db = require('./utils/db');
 
@@ -43,104 +43,180 @@ if (!isSimulation) {
     protocol.on('frame', (frame) => {
         machine.handleFrame(frame);
 
+        // ─── REAL-TIME BATCH LIMIT STOP ────────────────────────────────
+        // If batch limit is set and the batch reaches or exceeds the limit,
+        // stop the machine immediately via REMOTE_CANCEL so it stops feeding!
+        if (machine.batchLimit > 0 && (machine.batchReached || machine.lastBatchSum >= machine.batchLimit)) {
+            if (machine.counting || machine.COUNTING || machine.sr1 === 0x49 || machine.sr1 === 0x51 || machine.sr1 === 0x61) {
+                console.log(`[BATCH] 🛑 Batch limit reached (${machine.lastBatchSum}/${machine.batchLimit} bills)! Sending REMOTE_CANCEL to halt machine...`);
+                machine.counting = false;
+                machine.batchReached = true;
+                machine.uiStateText = `⏸️ Lote alcanzado (${machine.lastBatchSum} u.) — Retire los billetes para continuar`;
+                protocol.sendCommand(CMD.REMOTE_CANCEL);
+                return;
+            }
+        }
+
         // ─── COUNTING SESSION LOGIC ─────────────────────────────────────
-        // When the machine is in an active counting session (machine.counting)
-        // and reports 0x52 (batch pause / start request):
-        //   - If hopper has bills → auto-continue (send START_COUNT)
-        //   - If hopper is empty  → counting finished → auto-open escrow
+        // When the machine reports 0x52 (batch pause / start request):
+        //   - If batch reached → pause for operator (do NOT auto-continue)
+        //   - If hopper has bills and batch not reached → auto-continue (send START_COUNT)
+        //   - If hopper is empty and bills were counted → counting finished → auto-open escrow
         // ────────────────────────────────────────────────────────────────
-        if (machine.counting && machine.COUNTING_START_REQUEST) {
-            if (machine.HOPPER) {
-                // Bills still in hopper — auto-continue counting
-                console.log('[AUTO] Batch pause (0x52) + hopper has bills → auto-continuing');
-                protocol.sendCommand(CMD.START_COUNT);
-            } else {
-                // Hopper empty — counting finished!
-                if (!machine.countingFinished) {
-                    machine.countingFinished = true;
-                    machine.counting = false;
-                    machine.uiStateText = '✅ Conteo finalizado — Retire los billetes';
+        if (machine.COUNTING_START_REQUEST) {
+            // Check if batch limit is reached — MUST pause for operator
+            if (machine.batchLimit > 0 && (machine.batchReached || machine.lastBatchSum >= machine.batchLimit)) {
+                machine.counting = false;
+                machine.batchReached = true;
+                machine.uiStateText = `⏸️ Lote alcanzado (${machine.lastBatchSum} u.) — Retire los billetes para continuar`;
+                console.log(`[BATCH] Batch pause (${machine.sr1Name}) + batchReached=true (${machine.lastBatchSum}/${machine.batchLimit}). Waiting for operator.`);
+                return;
+            }
 
-                    const serialConnected = protocol.getStatus().connected;
-                    const finalState = machine.getApiState(serialConnected);
-                    console.log(`[COUNT] ✅ Counting finished! Total: ${finalState.totalPiezasCount} billetes, $${finalState.totalImporte}`);
-
-                    // Auto-open escrow so user can retrieve bills
-                    console.log('[ESCROW] Auto-opening escrow for bill retrieval...');
-                    judas.openEscrow().then(() => {
-                        machine.escrowAutoOpened = true;
-                        console.log('[ESCROW] ✅ Escrow opened successfully');
-                    }).catch(err => {
-                        console.error('[ESCROW] ❌ Failed to open escrow:', err.message);
-                    });
+            if (machine.HOPPER || machine.sr1 === 0x4A || machine.sr1 === 0x52 || machine.sr1 === 0x62) {
+                if (machine.machineReady || machine.counting) {
+                    // Bills in hopper and machine ready -> send batch command to start count!
+                    console.log(`[AUTO-BATCH] Bills detected in hopper (${machine.sr1Name}) -> Transmitting batch command (${machine.batchLimit || 'Sin límite'} u., mode=${currentMachineMode})...`);
+                    machine.counting = true;
+                    const startCmd = buildBatchCommand(machine.batchLimit, currentMachineMode);
+                    protocol.sendCommand(startCmd);
                 }
+            } else if (machine.lastBatchSum > 0) {
+                    // Hopper empty after counting bills — counting finished!
+                    if (!machine.countingFinished) {
+                        machine.countingFinished = true;
+                        machine.counting = false;
+                        machine.uiStateText = '✅ Conteo finalizado — Retire los billetes';
+
+                        const serialConnected = protocol.getStatus().connected;
+                        const finalState = machine.getApiState(serialConnected);
+                        console.log(`[COUNT] ✅ Counting finished! Total: ${finalState.totalPiezasCount} billetes, $${finalState.totalImporte}`);
+                    }
+            } else {
+                machine.uiStateText = 'Coloque billetes en la tolva para iniciar...';
             }
         }
     });
 
+    // ─── Continuous Serial Status Polling (250ms) ───────────────
+    let serialPollInterval = null;
+    function startSerialPolling() {
+        if (serialPollInterval) return;
+        serialPollInterval = setInterval(async () => {
+            if (!protocol.isConnected) return;
+            if (protocol._waitingForAck) return;
+
+            try {
+                await protocol.sendCommand(CMD.STATUS);
+            } catch (e) {
+                // Ignore polling errors
+            }
+        }, 250);
+    }
+
+    function stopSerialPolling() {
+        if (serialPollInterval) {
+            clearInterval(serialPollInterval);
+            serialPollInterval = null;
+        }
+    }
+
     protocol.on('connected', () => {
-        console.log('[SERVER] Serial connection established');
+        console.log('[SERVER] Serial connection established — starting STATUS polling (250ms)');
+        startSerialPolling();
     });
 
     protocol.on('disconnected', () => {
-        console.log('[SERVER] Serial connection lost — will reconnect');
+        console.log('[SERVER] Serial connection lost — stopping STATUS polling');
+        stopSerialPolling();
+    });
+
+    protocol.on('error', (err) => {
+        console.error('[SERVER] ⚠️ Serial protocol error:', err.message);
     });
 } else {
     console.log('[SIM] Running in Simulation Mode');
 }
 
+process.on('uncaughtException', (err) => {
+    console.error('[SERVER] ⚠️ Uncaught Exception:', err.message);
+});
+
 // ─── Initialization Sequence ───────────────────────────────
+let currentMachineMode = 'DD'; // 'DD' (Different Denomination), 'CNT' (Conteo simple), 'MIX' (Valuación)
+
 /**
  * Execute the proven init sequence from the C# reference:
  *   1. RESET → wait ACK (with retries)
  *   2. CLEAR_RESULTS → wait ACK
- *   3. MODE_MIX → wait ACK
+ *   3. MODE_DD / MODE_CNT / MODE_MIX → wait ACK
  * Returns { success: boolean, step?: string }
  */
-async function initSequence() {
-    console.log('[INIT] ─── Starting initialization sequence ───');
+async function initSequence(mode = currentMachineMode) {
+    stopSerialPolling();
+    try {
+        currentMachineMode = mode;
+        console.log(`[INIT] ─── Starting initialization sequence (${mode} Mode) ───`);
 
-    // Step 1: RESET
-    console.log('[INIT] Step 1/3: Sending RESET...');
-    const resetAck = await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 3 });
-    if (!resetAck) {
-        return { success: false, step: 'RESET — no ACK after 3 retries' };
+        // Step 1: RESET
+        console.log('[INIT] Step 1/3: Sending RESET...');
+        const resetAck = await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 3 });
+        if (!resetAck) {
+            return { success: false, step: 'RESET — no ACK after 3 retries' };
+        }
+        await sleep(100);
+
+        // Step 2: CLEAR RESULTS
+        console.log('[INIT] Step 2/3: Sending CLEAR_RESULTS...');
+        const clearAck = await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 3 });
+        if (!clearAck) {
+            console.warn('[INIT] CLEAR_RESULTS no ACK — continuing anyway (non-critical)');
+        }
+        await sleep(50);
+
+        // Step 3: MODE_DD, MODE_CNT or MODE_MIX
+        let modeCmd = CMD.MODE_DD;
+        let modeName = 'MODE_DD';
+        if (mode === 'CNT') {
+            modeCmd = CMD.MODE_CNT;
+            modeName = 'MODE_CNT';
+        } else if (mode === 'MIX') {
+            modeCmd = CMD.MODE_MIX;
+            modeName = 'MODE_MIX';
+        }
+
+        console.log(`[INIT] Step 3/3: Sending ${modeName}...`);
+        const modeAck = await protocol.sendCommandWithAck(modeCmd, { timeoutMs: 2000, maxRetries: 3 });
+        if (!modeAck) {
+            return { success: false, step: `${modeName} — no ACK after 3 retries` };
+        }
+
+        console.log(`[INIT] ─── Initialization complete ✅ (${mode} Mode active) ───`);
+
+        // Send hardware batch configuration if set
+        if (machine.batchLimit > 0) {
+            const batchCmd = buildBatchCommand(machine.batchLimit, mode);
+            console.log(`[INIT] Transmitting hardware batch limit (${machine.batchLimit} u.) in ${mode} mode...`);
+            await protocol.sendCommandWithAck(batchCmd, { timeoutMs: 1500, maxRetries: 2 });
+        }
+
+        return { success: true };
+    } finally {
+        startSerialPolling();
     }
-    await sleep(100);
-
-    // Step 2: CLEAR RESULTS
-    console.log('[INIT] Step 2/3: Sending CLEAR_RESULTS...');
-    const clearAck = await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 3 });
-    if (!clearAck) {
-        console.warn('[INIT] CLEAR_RESULTS no ACK — continuing anyway (non-critical)');
-    }
-    await sleep(50);
-
-    // Step 3: MODE_MIX
-    console.log('[INIT] Step 3/3: Sending MODE_MIX...');
-    const mixAck = await protocol.sendCommandWithAck(CMD.MODE_MIX, { timeoutMs: 2000, maxRetries: 3 });
-    if (!mixAck) {
-        return { success: false, step: 'MODE_MIX — no ACK after 3 retries' };
-    }
-
-    console.log('[INIT] ─── Initialization complete ✅ ───');
-    return { success: true };
 }
 
 // ─── API Endpoints ─────────────────────────────────────────
 
 /**
- * POST /api/start — Initialize machine (RESET → CLEAR → MODE_MIX)
- * 
- * This ONLY prepares the machine. It does NOT start counting.
- * The user must then:
- *   1. Place bills in the hopper (UI will show billsDetected = true)
- *   2. Click "Iniciar Conteo" which calls /api/begin-count
+ * POST /api/start — Initialize machine (RESET → CLEAR → MODE_CNT / MODE_MIX)
  */
 app.post('/api/start', async (req, res) => {
     logReq('INIT MACHINE');
 
     if (isSimulation) return res.json({ status: 'OK', message: 'Simulación' });
+
+    const mode = (req.body && req.body.mode) ? req.body.mode : currentMachineMode;
 
     // Check for existing errors
     const check = machine.canStartCount();
@@ -150,7 +226,7 @@ app.post('/api/start', async (req, res) => {
     }
 
     try {
-        const result = await initSequence();
+        const result = await initSequence(mode);
 
         if (!result.success) {
             console.error(`[INIT] Init failed at: ${result.step}`);
@@ -163,11 +239,35 @@ app.post('/api/start', async (req, res) => {
 
         // Do NOT send START_COUNT here — wait for user to click "Iniciar Conteo"
         machine.uiStateText = 'Máquina lista — Coloque billetes y presione Iniciar';
-        console.log('[INIT] Machine ready. Waiting for user to press BEGIN COUNT.');
-        res.json({ status: 'OK', message: 'Máquina inicializada. Coloque billetes y presione Iniciar.' });
+        console.log(`[INIT] Machine ready in ${currentMachineMode} mode. Waiting for user to press BEGIN COUNT.`);
+        res.json({ status: 'OK', message: `Máquina inicializada en modo ${currentMachineMode}. Coloque billetes y presione Iniciar.` });
     } catch (err) {
         console.error(`[INIT] Exception: ${err.message}`);
         res.json({ status: 'ERROR', message: err.message });
+    }
+});
+
+/** GET /api/mode — Get current machine mode */
+app.get('/api/mode', (req, res) => {
+    res.json({ status: 'OK', mode: currentMachineMode });
+});
+
+/** POST /api/mode — Switch between DD, CNT and MIX mode */
+app.post('/api/mode', async (req, res) => {
+    let targetMode = 'DD';
+    if (req.body.mode === 'MIX') targetMode = 'MIX';
+    else if (req.body.mode === 'CNT') targetMode = 'CNT';
+    else targetMode = 'DD';
+    logReq(`SET MODE (${targetMode})`);
+    try {
+        const result = await initSequence(targetMode);
+        if (result.success) {
+            res.json({ status: 'OK', mode: targetMode, message: `Modo ${targetMode} configurado` });
+        } else {
+            res.json({ status: 'ERROR', message: `Fallo al cambiar a ${targetMode}: ${result.step}` });
+        }
+    } catch (e) {
+        res.json({ status: 'ERROR', message: e.message });
     }
 });
 
@@ -186,6 +286,10 @@ app.post('/api/begin-count', async (req, res) => {
         return res.json({ status: 'ERROR', message: 'Máquina no inicializada. Llame /api/start primero.' });
     }
 
+    if (req.body && req.body.batchLimit !== undefined) {
+        machine.setBatchLimit(parseInt(req.body.batchLimit, 10));
+    }
+
     const check = machine.canStartCount();
     if (!check.ok) {
         return res.json({ status: 'ERROR', message: check.reason });
@@ -193,12 +297,14 @@ app.post('/api/begin-count', async (req, res) => {
 
     try {
         machine.counting = true;  // NOW enable session (auto-continue on 0x52 becomes active)
+        machine.batchReached = false;
 
-        console.log('[COUNT] User triggered START_COUNT — sending to machine...');
-        await protocol.sendCommand(CMD.START_COUNT);
+        console.log(`[COUNT] User triggered START_COUNT (batchLimit=${machine.batchLimit}, mode=${currentMachineMode}) — sending to machine...`);
+        const startCmd = buildBatchCommand(machine.batchLimit, currentMachineMode);
+        await protocol.sendCommand(startCmd);
 
         machine.uiStateText = 'Contando...';
-        res.json({ status: 'OK', message: 'Conteo iniciado' });
+        res.json({ status: 'OK', message: 'Conteo iniciado', batchLimit: machine.batchLimit });
     } catch (err) {
         console.error(`[COUNT] Exception: ${err.message}`);
         res.json({ status: 'ERROR', message: err.message });
@@ -268,17 +374,19 @@ app.post('/api/stop', async (req, res) => {
     machine.stopSession();
 
     if (!isSimulation) {
-        console.log('[STOP] Sending CANCEL...');
-        await protocol.sendCommand(CMD.REMOTE_CANCEL);
-
-        // Wait longer for machine to settle before clearing results
-        await sleep(500);
-
-        console.log('[STOP] Sending CLEAR...');
-        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 3 });
-
-        // Immediately request status to update UI
-        await protocol.sendCommand(CMD.STATUS);
+        console.log('[STOP] Finalizing session: Sending hardware RESET + CLEAR to Glory...');
+        stopSerialPolling();
+        try {
+            await protocol.sendCommand(CMD.REMOTE_CANCEL);
+            await sleep(300);
+            await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 2 });
+            await sleep(100);
+            await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+        } catch (e) {
+            console.error('[STOP] Error during final reset:', e.message);
+        } finally {
+            startSerialPolling();
+        }
     }
 
     console.log('[STOP] Session ended. Machine cleared, software counters retained.');
@@ -383,15 +491,86 @@ app.post('/api/clear', async (req, res) => {
     }
 });
 
+/** GET /api/batch — Get current batch limit and status */
+app.get('/api/batch', (req, res) => {
+    res.json({
+        status: 'OK',
+        batchLimit: machine.batchLimit,
+        batchReached: machine.batchReached
+    });
+});
+
+/** POST /api/batch — Configure batch limit (0 = no limit / max 200) */
+app.post('/api/batch', async (req, res) => {
+    logReq('SET BATCH LIMIT');
+    const limit = parseInt(req.body.batchLimit, 10);
+    if (isNaN(limit) || limit < 0 || limit > 999) {
+        return res.status(400).json({ status: 'ERROR', message: 'batchLimit debe ser un entero entre 0 y 999' });
+    }
+    machine.setBatchLimit(limit);
+
+    if (!isSimulation && protocol.getStatus().connected && !machine.counting) {
+        try {
+            const cmd = buildBatchCommand(limit, currentMachineMode);
+            console.log(`[BATCH] Transmitting hardware batch limit (${limit || 'Sin límite'}) to Glory in ${currentMachineMode} mode...`);
+            stopSerialPolling();
+            try {
+                await protocol.sendCommandWithAck(cmd, { timeoutMs: 1500, maxRetries: 2 });
+            } finally {
+                startSerialPolling();
+            }
+        } catch (e) {
+            console.warn(`[BATCH] Hardware batch transmit note: ${e.message}`);
+        }
+    }
+
+    res.json({
+        status: 'OK',
+        message: limit === 0 ? 'Lote configurado: Sin límite' : `Lote configurado: ${limit} billetes`,
+        batchLimit: machine.batchLimit
+    });
+});
+
+/** POST /api/continue-batch — Resume counting for next batch */
+app.post('/api/continue-batch', async (req, res) => {
+    logReq('CONTINUE BATCH');
+
+    // Accumulate the batch into session totals
+    for (const k of DENOMS) {
+        machine.sessionTotal[k] += machine.currentBatch[k];
+        machine.currentBatch[k] = 0;
+    }
+    machine.lastBatchSum = 0;
+    machine.batchReached = false;
+    machine.counting = true;
+    machine.uiStateText = 'Contando...';
+
+    if (isSimulation) {
+        return res.json({ status: 'OK', message: 'Simulación: Lote reanudado' });
+    }
+
+    try {
+        const startCmd = buildBatchCommand(machine.batchLimit, currentMachineMode);
+        console.log(`[BATCH] Continuing batch — sending command to machine...`);
+        await protocol.sendCommand(startCmd);
+        res.json({ status: 'OK', message: 'Siguiente lote iniciado' });
+    } catch (err) {
+        console.error(`[BATCH] Exception: ${err.message}`);
+        res.json({ status: 'ERROR', message: err.message });
+    }
+});
+
 /** GET /api/status — Get full machine state */
 app.get('/api/status', (req, res) => {
     const serialConnected = isSimulation ? true : protocol.getStatus().connected;
-    res.json(machine.getApiState(serialConnected));
+    const state = machine.getApiState(serialConnected);
+    state.currentMode = currentMachineMode;
+    res.json(state);
 });
 
-/** POST /api/close-escrow-and-reset — Close escrow after CONTEO retrieval, save/print ticket, prepare for new count */
-app.post('/api/close-escrow-and-reset', async (req, res) => {
-    logReq('CLOSE ESCROW & RESET (CONTEO FINISHED)');
+/** POST /api/finalize-count (and alias /api/close-escrow-and-reset) — Finalize count, save DB, print ticket, reset Glory */
+app.post(['/api/finalize-count', '/api/close-escrow-and-reset'], async (req, res) => {
+    logReq('FINALIZE COUNT (RESET)');
     const operatorUser = req.body.user || 'Operador';
 
     const serialConnected = isSimulation ? true : protocol.getStatus().connected;
@@ -400,86 +579,26 @@ app.post('/api/close-escrow-and-reset', async (req, res) => {
     // 1. Process Transaction (Save DB & Print Ticket)
     processTransaction(finalState, operatorUser, 'CONTEO');
 
-    try {
-        // 2. Close escrow via Judas ESP32
-        console.log('[ESCROW] Closing escrow...');
-        await judas.closeEscrow();
-        machine.escrowAutoOpened = false;
-        console.log('[ESCROW] ✅ Escrow closed');
-    } catch (err) {
-        console.error('[ESCROW] ❌ Failed to close escrow:', err.message);
-    }
-
-    // 3. Reset machine state for a new counting session
+    // 2. Reset machine state and send hardware RESET + CLEAR for new counting session
     machine.resetCounters();
     machine.stopSession();
 
     if (!isSimulation) {
-        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+        console.log('[RESET] Finalizing count: Sending hardware RESET + CLEAR to Glory...');
+        stopSerialPolling();
+        try {
+            await protocol.sendCommandWithAck(CMD.RESET, { timeoutMs: 2000, maxRetries: 2 });
+            await sleep(100);
+            await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
+        } catch (e) {
+            console.error('[RESET] Error during final reset:', e.message);
+        } finally {
+            startSerialPolling();
+        }
     }
 
     machine.uiStateText = 'Listo para nuevo conteo';
-    res.json({ status: 'OK', message: 'Mecánica reseteada. Ticket impreso.' });
-});
-
-/** POST /api/confirm-deposit — Finish deposit cycle, prepare cassette, reset GFS */
-app.post('/api/confirm-deposit', async (req, res) => {
-    logReq('CONFIRM DEPOSIT');
-    const operatorUser = req.body.user || 'Operador';
-
-    const serialConnected = isSimulation ? true : protocol.getStatus().connected;
-    const finalState = machine.getApiState(serialConnected);
-
-    // 1. Process Transaction (Save DB & Print Ticket)
-    processTransaction(finalState, operatorUser, 'DEPOSITO');
-
-    try {
-        // 2. Open Solenoids to drop bills into the cassette
-        console.log('[JUDAS] Opening solenoids for deposit...');
-        await judas._post('/solenoids/open');
-        // Wait 2 secs for mechanics
-        await sleep(2000);
-        await judas._post('/solenoids/close');
-        console.log('[JUDAS] ✅ Solenoids cycled successfully');
-    } catch (err) {
-        console.error('[JUDAS] ❌ Failed to cycle solenoids:', err.message);
-    }
-
-    // 3. Reset machine state for a new counting session
-    machine.resetCounters();
-    machine.stopSession();
-
-    if (!isSimulation) {
-        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
-    }
-
-    machine.uiStateText = 'Listo para nuevo depósito';
-    res.json({ status: 'OK', message: 'Depósito confirmado. Ticket impreso.' });
-});
-
-/** POST /api/cancel-deposit — Abort deposit, return bills to user without saving */
-app.post('/api/cancel-deposit', async (req, res) => {
-    logReq('CANCEL DEPOSIT');
-
-    try {
-        console.log('[ESCROW] Opening escrow to return bills...');
-        await judas.openEscrow();
-        machine.escrowAutoOpened = true;
-        console.log('[ESCROW] ✅ Escrow opened for return');
-    } catch (err) {
-        console.error('[ESCROW] ❌ Failed to open escrow:', err.message);
-    }
-
-    // Reset machine state
-    machine.resetCounters();
-    machine.stopSession();
-
-    if (!isSimulation) {
-        await protocol.sendCommandWithAck(CMD.CLEAR_RESULTS, { timeoutMs: 2000, maxRetries: 2 });
-    }
-
-    machine.uiStateText = 'Operación cancelada';
-    res.json({ status: 'OK', message: 'Operación cancelada. Retire los billetes.' });
+    res.json({ status: 'OK', message: 'Conteo finalizado y máquina reseteada.' });
 });
 
 /** GET /api/debug-packet — Raw debug info */
@@ -524,70 +643,7 @@ app.post('/deposit', async (req, res) => {
     }
 });
 
-// ─── JudasController (ESP32) ──────────────────────────────
-const { JudasController } = require('./judasController');
-const judas = new JudasController(config.judas);
-judas.startPolling();
 
-// Listen to important hardware events from JudasController
-judas.on('event', (evt, state) => {
-    console.log(`[SERVER-JUDAS] Hardware Event: ${evt}`);
-    if (evt === 'JAM_DETECTED' || evt === 'FEED_FAIL') {
-        // Here we could automatically stop the GFS120 if needed
-        console.warn(`[SERVER-JUDAS] Critical Judas error, monitoring...`);
-    }
-});
-
-/**
- * Judas ESP32 Control Endpoints
- */
-app.get('/api/judas/status', (req, res) => {
-    res.json(judas.getApiState());
-});
-
-app.post('/api/judas/deposit/:action', async (req, res) => {
-    try {
-        const action = req.params.action; // start, stop
-        if (action === 'start') await judas.startDeposit();
-        else if (action === 'stop') await judas.stopDeposit();
-        res.json({ status: 'OK' });
-    } catch (err) {
-        res.status(500).json({ status: 'ERROR', message: err.message });
-    }
-});
-
-app.post('/api/judas/escrow/:action', async (req, res) => {
-    try {
-        const action = req.params.action; // open, close
-        if (action === 'open') await judas.openEscrow();
-        else if (action === 'close') await judas.closeEscrow();
-        res.json({ status: 'OK' });
-    } catch (err) {
-        res.status(500).json({ status: 'ERROR', message: err.message });
-    }
-});
-
-app.post('/api/judas/solenoids/:action', async (req, res) => {
-    try {
-        const action = req.params.action; // open, close
-        if (action === 'open') await judas.openSolenoids();
-        else if (action === 'close') await judas.closeSolenoids();
-        res.json({ status: 'OK' });
-    } catch (err) {
-        res.status(500).json({ status: 'ERROR', message: err.message });
-    }
-});
-
-app.post('/api/judas/sol3/:action', async (req, res) => {
-    try {
-        const action = req.params.action; // open, close
-        if (action === 'open') await judas.openSol3();
-        else if (action === 'close') await judas.closeSol3();
-        res.json({ status: 'OK' });
-    } catch (err) {
-        res.status(500).json({ status: 'ERROR', message: err.message });
-    }
-});
 
 
 // ─── Helpers ───────────────────────────────────────────────

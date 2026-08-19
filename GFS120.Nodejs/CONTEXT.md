@@ -1,72 +1,28 @@
-# CONTEXT.md — GFS120.Nodejs
+# CONTEXT.md — Glory GFS-120 Interface Server
 
-> **Última actualización:** 2026-03-10
-> **Stack:** Node.js + Express + SerialPort + Custom Hardware
-> **Fase actual:** MVP en desarrollo / Integración
+> **Última actualización:** 2026-08-19
+> **Stack:** Node.js + Express + SerialPort + ESC/POS Printer
+> **Fase actual:** Integración de Hardware Glory GFS-120 Completa (Producción)
 
 ---
 
 ## Estado Actual
 
-El proyecto consiste en una interfaz REST (Node.js/Express) que abstrae y comunica con una máquina contadora GFS-120 por puerto Serie (RS232/USB) y con un controlador ESP32 de "Judas" para manejo de válvulas, ESCROW y dispositivos auxiliares.
-La abstracción se basa en una máquina de estados que decodifica y transacciona los comandos directos a la validadora.
-
-- [x] Conexión y protocolo GFS-120 (Serial)
-- [x] Autostart y ciclo simmulado de reset
-- [x] Endpoints para status, start, reset, stop
-- [x] Integración Controlador Judas (ESP32)
+El proyecto es un servidor de integración y panel de control dedicado exclusivamente a la contadora/clasificadora **Glory GFS-120**:
+1. **Comunicación Serial RS232/USB**: 2400 baudios (7E1), protocolo oficial Glory Nivel 2.5.
+2. **Modos de Operación**:
+   - `DD` (Diferente Denominación / Clasificación): Batcheo por hardware (1-200 u.).
+   - `MIX` (Valuación Mixta): Conteo multidivisa continuo hasta 200 u.
+   - `COUNT` (Conteo Simple): Conteo de piezas por hardware (1-999 u.).
+3. **Control de Lotes**: Inyección dinámica de tramas Pattern B `254...` al detectar billetes en tolva.
+4. **Ciclo de Reseteo**: Envío coordinado de `CMD.RESET` (`010`) y `CMD.CLEAR_RESULTS` (`015`) al finalizar conteos.
+5. **Impresión de Tickets (ESC/POS)**: Impresión de comprobantes con detalle por denominación.
+6. **Persistencia (Excel)**: Registro histórico de transacciones en `database.xlsx`.
 
 ---
 
 ## Decisiones de Arquitectura
 
-**Decisión**: Arquitectura en 3 capas. GFS Protocol -> GFS State Machine -> Express Server.
-**Por qué**: Permite desvincular el servidor HTTP de la lógica de negocio asíncrona serial de la validadora, habilitando un modo simulación para el desarrollo frontend remoto. (2026-03-10)
-
-**Decisión**: Polling para ESP32.
-**Por qué**: Mantiene el servidor informado del estado físico del hardware auxiliar de depósito. (2026-03-10)
-
----
-
-## Deuda Técnica
-
-- [ ] Revisión del cierre de sesión y log de denominaciones.
-- [ ] Optimización del pooling serial para evitar saturación de logs (`server_final.log`).
-
----
-
-## Qué NO Hacer
-
-❌ No iniciar conteo automáticamente al iniciar sesión; primero la máquina debe inicializarse, esperar a que se introduzcan los billetes en el hopper, y luego habilitar de manera explícita la secuencia de conteo del usuario `CMD.START_COUNT`.
-
----
-
-## Avances Recientes
-
-- IAsetup configurado y skill `gfs120-nodejs` generado.
-- Componentes principales (Express, Protocol, StateMachine, Printer, JudasController) aislados.
-
----
-
-## Próximos Pasos
-
-- [ ] Integrar el panel web actual (Frontend) y ajustarlo a los endpoints expuestos en `server.js`.
-- [ ] Revisar la secuencia de impresión (Printer).
-
----
-
-## Datos Operativos
-
-| Dato | Valor |
-|------|-------|
-| Emulador | `isSimulation=true` default|
-| Servidor API | `http://localhost:port_env` |
-| Arranque principal | `node start_auto.js` |
-| Interfaz Web | `/public` (estáticos) |
-
----
-
-## Acuerdos con el Usuario
-
-- Se deben preservar los scripts de inicialización nativos en C# y migrados al formato JS actual para la máquina de reconteo.
-
+- **Arquitectura en 3 capas desacopladas**: Protocol Layer (`gfs120Protocol.js`) -> State Machine Layer (`gfs120StateMachine.js`) -> Express REST Server (`server.js`).
+- **Control nativo por hardware**: Se utiliza el comando de batching directo de la Glory para garantizar la parada mecánica instantánea del rodillo.
+- **Frontend Responsivo Single-Page**: Interfaz HTML5/CSS3/Vanilla JS sin dependencias externas pesadas, con actualización reactiva cada 400ms.

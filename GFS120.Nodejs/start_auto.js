@@ -49,14 +49,25 @@ async function startServer() {
                 console.log(`⚠️ [IMPRESORA] No se encontró un chip FTDI exactamente.`);
             }
 
-            // 2. Find GFS-120 (the "other" USB port)
-            const otherPorts = ports.filter(p => p.path !== printerPort && (p.path.includes('USB') || p.path.includes('COM')));
+            // 2. Find GFS-120 (Prolific, true USB adapter, avoiding virtual Bluetooth COM ports)
+            const gfsPort = ports.find(p => p.path !== printerPort && (
+                (p.manufacturer && (p.manufacturer.includes('Prolific') || p.manufacturer.includes('Silicon') || p.manufacturer.includes('FTDI') || p.manufacturer.includes('CH340'))) ||
+                (p.pnpId && p.pnpId.includes('USB')) ||
+                (p.vendorId !== undefined)
+            ));
 
-            if (otherPorts.length > 0) {
-                controlPort = otherPorts[0].path;
-                console.log(`✅ [GFS-120] Asignada automáticamente a: ${controlPort}`);
+            if (gfsPort) {
+                controlPort = gfsPort.path;
+                console.log(`✅ [GFS-120] Asignada automáticamente a: ${controlPort} (${gfsPort.friendlyName || gfsPort.manufacturer || 'USB Serial'})`);
             } else {
-                console.log(`⚠️ [GFS-120] No se encontró el segundo equipo conectado.`);
+                const otherPorts = ports.filter(p => p.path !== printerPort && (!p.pnpId || !p.pnpId.includes('BTHENUM')));
+                if (otherPorts.length > 0) {
+                    controlPort = otherPorts[0].path;
+                    console.log(`✅ [GFS-120] Asignada a: ${controlPort}`);
+                } else {
+                    console.log(`⚠️ [GFS-120] No se encontró el equipo Glory conectado. Usando COM7 por defecto.`);
+                    controlPort = 'COM7';
+                }
             }
         }
 

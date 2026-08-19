@@ -18,6 +18,7 @@ const FRAME_LENGTH = 72;
 // GFS120 Command definitions (ASCII bytes)
 const CMD = {
     RESET: [0x30, 0x31, 0x30], // "010"
+    MODE_DD: [0x30, 0x31, 0x31], // "011"
     MODE_MIX: [0x30, 0x31, 0x32], // "012"
     REMOTE_CANCEL: [0x30, 0x31, 0x33], // "013"
     START_COUNT: [0x30, 0x31, 0x34], // "014"
@@ -26,9 +27,31 @@ const CMD = {
     MODE_CNT: [0x30, 0x31, 0x37], // "017"
 };
 
+/**
+ * Build batch command bytes.
+ * If batchSize is 0 or not provided, returns default CMD.START_COUNT ("014").
+ * In CNT mode (Pág. 9): Length = "04", Command = '4', Count = 3 digits -> "044" + countStr (e.g. "044010")
+ * In DD and MIX mode: Length = "25", Command = '4', 7 denoms + 1 count -> "254" + countStr.repeat(8)
+ */
+function buildBatchCommand(batchSize = 0, mode = 'DD') {
+    const size = parseInt(batchSize, 10);
+    if (!size || size <= 0) {
+        return CMD.START_COUNT; // [0x30, 0x31, 0x34] ("014")
+    }
+    const countStr = String(Math.min(Math.max(size, 1), 999)).padStart(3, '0');
+    // Pattern B (Pág. 9 & 16 Glory Level 2.5):
+    // Length = "25", Command = '4', 7 bill types (21 bytes) + count data (3 bytes) = 24 digits payload + 1 ('4') = 25 bytes
+    // In DD: sets denomination batch limits
+    // In CNT: sets count data batch limit (Glory manual Pág. 9)
+    // In MIX: sets denomination and total batch limit
+    const cmdStr = `254${countStr.repeat(8)}`;
+    return Array.from(Buffer.from(cmdStr, 'ascii'));
+}
+
 // Human-readable command names for logging
 const CMD_NAMES = {
     '303130': 'RESET',
+    '303131': 'MODE_DD',
     '303132': 'MODE_MIX',
     '303133': 'REMOTE_CANCEL',
     '303134': 'START_COUNT',
@@ -36,6 +59,17 @@ const CMD_NAMES = {
     '303136': 'STATUS',
     '303137': 'MODE_CNT',
 };
+
+function getCommandName(cmdBytes) {
+    const hex = Buffer.from(cmdBytes).toString('hex');
+    if (CMD_NAMES[hex]) return CMD_NAMES[hex];
+    const ascii = Buffer.from(cmdBytes).toString('ascii');
+    if (ascii.startsWith('044') || ascii.startsWith('254') || ascii.startsWith('284') || ascii.startsWith('524')) {
+        const batchNum = ascii.substring(3, 6);
+        return `BATCH_COUNT(${parseInt(batchNum, 10)})`;
+    }
+    return `UNKNOWN(${hex})`;
+}
 
 class GFS120Protocol extends EventEmitter {
     constructor() {
@@ -178,9 +212,8 @@ class GFS120Protocol extends EventEmitter {
             }
 
             if (calcLrc === frame[frame.length - 1]) {
-                // Valid frame
-                if (frame.length === FRAME_LENGTH) {
-                    // Full status/count frame — emit without excessive logging
+                // Full status/count frame (33 bytes or 72 bytes) — emit without excessive logging
+                if (frame.length === FRAME_LENGTH || frame.length === 33) {
                     this.emit('frame', frame);
                 } else {
                     console.log(`[RX] Valid frame (${frame.length} bytes): ${frame.toString('hex').toUpperCase()}`);
@@ -251,8 +284,7 @@ class GFS120Protocol extends EventEmitter {
         frame.push(lrc);
 
         const buf = Buffer.from(frame);
-        const cmdHex = Buffer.from(cmdBytes).toString('hex');
-        const cmdName = CMD_NAMES[cmdHex] || 'UNKNOWN';
+        const cmdName = getCommandName(cmdBytes);
 
         // Don't log STATUS polling (too noisy)
         if (cmdName !== 'STATUS') {
@@ -276,8 +308,7 @@ class GFS120Protocol extends EventEmitter {
      * Retries up to `maxRetries` times if no ACK received within `timeoutMs`
      */
     async sendCommandWithAck(cmdBytes, { timeoutMs = 2000, maxRetries = 3 } = {}) {
-        const cmdHex = Buffer.from(cmdBytes).toString('hex');
-        const cmdName = CMD_NAMES[cmdHex] || 'UNKNOWN';
+        const cmdName = getCommandName(cmdBytes);
 
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             if (attempt > 1) {
@@ -368,4 +399,4 @@ class GFS120Protocol extends EventEmitter {
     }
 }
 
-module.exports = { GFS120Protocol, CMD, CMD_NAMES, FRAME_LENGTH, STX, ETX, ACK, NAK };
+module.exports = { GFS120Protocol, CMD, CMD_NAMES, getCommandName, buildBatchCommand, FRAME_LENGTH, STX, ETX, ACK, NAK };

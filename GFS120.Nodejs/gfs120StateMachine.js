@@ -9,8 +9,8 @@ const { FRAME_LENGTH } = require('./gfs120Protocol');
 // Denomination keys in order (highest to lowest)
 const DENOMS = [20000, 10000, 2000, 1000, 500, 200, 100, 50, 20, 10];
 
-// Byte positions for each denomination count (3 ASCII digits each)
-const DENOM_POSITIONS = {
+// Byte positions in full 72-byte frames (16 denoms)
+const DENOM_POSITIONS_72 = {
     20000: 25,
     10000: 28,
     2000: 31,
@@ -23,14 +23,32 @@ const DENOM_POSITIONS = {
     10: 52,
 };
 
+// Byte positions in 33-byte frames (8 denoms standard response)
+const DENOM_POSITIONS_33 = {
+    20000: 7,
+    10000: 10,
+    2000: 13,
+    1000: 16,
+    500: 19,
+    200: 22,
+    100: 25,
+    50: 28,
+};
+
 // Machine state byte meanings
 const MACHINE_STATES = {
     0x40: { name: 'IDLE', text: 'Sin billetes' },
     0x41: { name: 'IDLE_BILLS', text: 'Billetes detectados' },
-    0x50: { name: 'WAITING', text: 'Esperando billetes...' },
-    0x51: { name: 'COUNTING', text: 'Contando...' },
-    0x52: { name: 'COUNTING_START_REQUEST', text: 'Pausa / Start Request' },
+    0x48: { name: 'DD_WAITING', text: 'Modo DD — Esperando billetes...' },
+    0x49: { name: 'DD_COUNTING', text: 'Modo DD — Contando...' },
+    0x4A: { name: 'DD_START_REQUEST', text: 'Modo DD — Billetes en tolva' },
+    0x50: { name: 'MIX_WAITING', text: 'Esperando billetes (MIX)...' },
+    0x51: { name: 'MIX_COUNTING', text: 'Contando (MIX)...' },
+    0x52: { name: 'MIX_START_REQUEST', text: 'Billetes en tolva (MIX)' },
     0x53: { name: 'ON_RESET', text: 'Reseteando...' },
+    0x60: { name: 'CNT_WAITING', text: 'Modo CNT — Esperando billetes...' },
+    0x61: { name: 'CNT_COUNTING', text: 'Modo CNT — Contando...' },
+    0x62: { name: 'CNT_START_REQUEST', text: 'Modo CNT — Billetes en tolva' },
 };
 
 // Sensor Bit Masks (Confirmed via interactive diagnostic)
@@ -82,6 +100,8 @@ class GFS120StateMachine {
         this.machineReady = false;    // Machine passed init sequence
         this.countingFinished = false; // Set true when batch pause + hopper empty
         this.escrowAutoOpened = false; // Set true when escrow was auto-opened after counting
+        this.batchLimit = 0;          // 0 = No limit / max machine capacity (200), or 10, 20, 50, 100, etc.
+        this.batchReached = false;    // Set true when current batch reaches batchLimit
 
         // Denomination counts
         this.currentBatch = emptyDenomMap();
@@ -123,9 +143,9 @@ class GFS120StateMachine {
         }
 
         // Derived booleans
-        this.WAITING = (sr1 === 0x40 || sr1 === 0x50);
-        this.COUNTING = (sr1 === 0x51);
-        this.COUNTING_START_REQUEST = (sr1 === 0x52);
+        this.WAITING = (sr1 === 0x40 || sr1 === 0x48 || sr1 === 0x50 || sr1 === 0x60);
+        this.COUNTING = (sr1 === 0x49 || sr1 === 0x51 || sr1 === 0x61);
+        this.COUNTING_START_REQUEST = (sr1 === 0x4A || sr1 === 0x52 || sr1 === 0x62);
 
         // ─── SR3: Sensor Flags (byte[5]) ───────────────────
         const sr3 = frame[5];
@@ -148,8 +168,8 @@ class GFS120StateMachine {
             console.error(`[ERROR] Machine errors: ${errors.join(', ')}`);
         }
 
-        // ─── Denomination Counts (72-byte frames only) ─────
-        if (frame.length === FRAME_LENGTH) {
+        // ─── Denomination Counts (Frames with data: 33 bytes or 72 bytes) ─────
+        if (frame.length >= 33) {
             this._parseDenomCounts(frame);
         }
     }
@@ -159,14 +179,25 @@ class GFS120StateMachine {
      */
     _parseDenomCounts(frame) {
         try {
-            const temp = {};
+            const positions = frame.length >= 72 ? DENOM_POSITIONS_72 : DENOM_POSITIONS_33;
+            const temp = emptyDenomMap();
             let currentSum = 0;
 
             for (const denom of DENOMS) {
-                const pos = DENOM_POSITIONS[denom];
-                const val = this._read3(frame, pos);
-                temp[denom] = val;
-                currentSum += val;
+                const pos = positions[denom];
+                if (pos !== undefined && pos + 2 < frame.length - 2) {
+                    const val = this._read3(frame, pos);
+                    temp[denom] = val;
+                    currentSum += val;
+                }
+            }
+
+            // In CNT mode or when total count is in the count data field
+            if (frame.length >= 72) {
+                const totalCountVal = this._read3(frame, 55);
+                if (totalCountVal > currentSum) {
+                    currentSum = totalCountVal;
+                }
             }
 
             // Detect machine reset between batches
@@ -182,6 +213,13 @@ class GFS120StateMachine {
                 this.currentBatch[k] = temp[k];
             }
             this.lastBatchSum = currentSum;
+
+            // Check if configured batch limit is reached
+            if (this.batchLimit > 0 && currentSum >= this.batchLimit) {
+                this.batchReached = true;
+            } else {
+                this.batchReached = false;
+            }
 
         } catch (e) {
             console.error(`[PARSE] Error parsing denom counts: ${e.message}`);
@@ -227,9 +265,16 @@ class GFS120StateMachine {
 
     // ─── Session Control ───────────────────────────────────
 
+    setBatchLimit(limit) {
+        const val = parseInt(limit, 10);
+        this.batchLimit = isNaN(val) || val < 0 ? 0 : Math.min(val, 999);
+        console.log(`[STATE] Batch limit set to: ${this.batchLimit === 0 ? 'Sin Límite' : this.batchLimit}`);
+    }
+
     startSession() {
         this.counting = true;
         this.machineReady = true;
+        this.batchReached = false;
     }
 
     stopSession() {
@@ -237,6 +282,7 @@ class GFS120StateMachine {
         this.machineReady = false;
         this.countingFinished = false;
         this.escrowAutoOpened = false;
+        this.batchReached = false;
     }
 
     resetCounters() {
@@ -247,6 +293,7 @@ class GFS120StateMachine {
         this.lastBatchSum = 0;
         this.countingFinished = false;
         this.escrowAutoOpened = false;
+        this.batchReached = false;
         this.uiStateText = 'Reseteado';
     }
 
@@ -268,6 +315,9 @@ class GFS120StateMachine {
             counting: this.counting,
             countingFinished: this.countingFinished,
             escrowAutoOpened: this.escrowAutoOpened,
+            batchLimit: this.batchLimit,
+            batchReached: this.batchReached,
+            loteProgreso: this.batchLimit > 0 ? `${batch.piezas} / ${this.batchLimit}` : `${batch.piezas}`,
             machineState: `0x${this.sr1.toString(16)}`,
             machineStateName: this.sr1Name,
 

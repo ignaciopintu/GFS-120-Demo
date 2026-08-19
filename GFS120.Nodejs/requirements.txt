@@ -1,3 +1,0 @@
-pyserial>=3.5
-# Otros requerimientos si fueran necesarios en el futuro:
-# requests>=2.28.0
